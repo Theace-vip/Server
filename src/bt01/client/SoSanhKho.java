@@ -1,17 +1,24 @@
-package bt01;
+package bt01.client;
+
+import bt01.chung.CauHinh;
+import bt01.chung.ThongKe;
+import bt01.kho.IKho;
+import bt01.kho.Kho;
+import bt01.kho.KhoArrayBlockingQueue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * Phần nâng cao: so sánh lớp Kho tự viết với ArrayBlockingQueue.
  * Chạy 2 Producer và 2 Consumer trên cùng một kho, mỗi bên 30 hàng, in kết quả và
  * số dòng mã nguồn của hai lớp.
  *
- * Cách chạy: java bt01.SoSanhKho
+ * Cách chạy: java bt01.client.SoSanhKho
  */
 public class SoSanhKho {
 
@@ -20,28 +27,34 @@ public class SoSanhKho {
     private static final int SO_CONSUMER = 2;
 
     public static void main(String[] args) throws Exception {
-        System.out.println("So sánh 2 cách cài đặt kho (N=" + CauHinh.SUC_CHUA + ")");
-        System.out.println();
-
-        chayThu("Kho tự viết", new Kho(CauHinh.SUC_CHUA));
-        System.out.println();
-        chayThu("ArrayBlockingQueue", new KhoArrayBlockingQueue(CauHinh.SUC_CHUA));
-        System.out.println();
-
-        System.out.println("Độ dài mã nguồn (không tính dòng trống và dòng chú thích):");
-        System.out.println("  Kho.java                  : " + demDong("Kho.java") + " dòng");
-        System.out.println("  KhoArrayBlockingQueue.java: " + demDong("KhoArrayBlockingQueue.java") + " dòng");
-        System.out.println();
-        System.out.println("Nhận xét:");
-        System.out.println("  - Kho tự viết phải tự dùng synchronized + while + wait()/notifyAll(),");
-        System.out.println("    tự kiểm tra lại điều kiện sau mỗi lần được đánh thức.");
-        System.out.println("  - ArrayBlockingQueue lo phần chờ và đánh thức, nên lớp cài đặt ngắn hơn");
-        System.out.println("    và không cần wait()/notifyAll().");
-        System.out.println("  - Cả hai cho cùng kết quả: PUT = GET + tồn kho, không mã trùng.");
+        chay(System.out::println);
     }
 
-    private static void chayThu(String ten, IKho kho) throws InterruptedException {
-        System.out.println("=== " + ten + " ===");
+    /** Chạy phép so sánh và gửi từng dòng kết quả cho nơi nhận. */
+    public static void chay(Consumer<String> log) throws InterruptedException {
+        log.accept("So sánh 2 cách cài đặt kho (N=" + CauHinh.SUC_CHUA + ")");
+        log.accept("");
+
+        chayThu("Kho tự viết", new Kho(CauHinh.SUC_CHUA), log);
+        log.accept("");
+        chayThu("ArrayBlockingQueue", new KhoArrayBlockingQueue(CauHinh.SUC_CHUA), log);
+        log.accept("");
+
+        log.accept("Độ dài mã nguồn (không tính dòng trống và dòng chú thích):");
+        log.accept("  Kho.java                  : " + demDong("Kho.java") + " dòng");
+        log.accept("  KhoArrayBlockingQueue.java: " + demDong("KhoArrayBlockingQueue.java") + " dòng");
+        log.accept("");
+        log.accept("Nhận xét:");
+        log.accept("  - Kho tự viết phải tự dùng synchronized + while + wait()/notifyAll(),");
+        log.accept("    tự kiểm tra lại điều kiện sau mỗi lần được đánh thức.");
+        log.accept("  - ArrayBlockingQueue lo phần chờ và đánh thức, nên lớp cài đặt ngắn hơn");
+        log.accept("    và không cần wait()/notifyAll().");
+        log.accept("  - Cả hai cho cùng kết quả: PUT = GET + tồn kho, không mã trùng.");
+    }
+
+    private static void chayThu(String ten, IKho kho, Consumer<String> log)
+            throws InterruptedException {
+        log.accept("=== " + ten + " ===");
         ThongKe thongKe = new ThongKe();
         AtomicInteger dem = new AtomicInteger();
         List<Thread> ds = new ArrayList<>();
@@ -51,7 +64,8 @@ public class SoSanhKho {
             final int soP = p;
             ds.add(new Thread(() -> {
                 for (int i = 0; i < SO_HANG_MOI_BEN; i++) {
-                    String ma = CauHinh.TIEN_TO_MA_HANG + "-P" + soP + "-" + String.format("%03d", dem.incrementAndGet());
+                    String ma = CauHinh.TIEN_TO_MA_HANG + "-P" + soP + "-"
+                            + String.format("%03d", dem.incrementAndGet());
                     try {
                         kho.datHang(ma, "Producer-" + soP, "local");
                         thongKe.ghiPut(ma);
@@ -85,8 +99,10 @@ public class SoSanhKho {
         }
 
         long thoiGian = System.currentTimeMillis() - batDau;
-        System.out.println(thongKe.baoCao(kho));
-        System.out.println("Thời gian chạy: " + thoiGian + " ms");
+        for (String dong : thongKe.baoCao(kho).split("\\R")) {
+            log.accept(dong);
+        }
+        log.accept("Thời gian chạy: " + thoiGian + " ms");
     }
 
     /** Đếm dòng mã thực (bỏ dòng trống và dòng chỉ có chú thích). */
@@ -95,7 +111,7 @@ public class SoSanhKho {
         // Tìm ngược lên vài cấp từ thư mục đang chạy
         Path goc = Path.of(System.getProperty("user.dir")).toAbsolutePath();
         for (int i = 0; i < 4 && goc != null; i++) {
-            ungVien.add(goc.resolve("src").resolve("bt01").resolve(tenFile));
+            ungVien.add(goc.resolve("src").resolve("bt01").resolve("kho").resolve(tenFile));
             goc = goc.getParent();
         }
         // Tìm ngược lên từ thư mục chứa file .class (build/classes)
@@ -104,7 +120,7 @@ public class SoSanhKho {
                     .getLocation().toURI());
             Path goc2 = Files.isDirectory(cs) ? cs : cs.getParent();
             for (int i = 0; i < 5 && goc2 != null; i++) {
-                ungVien.add(goc2.resolve("src").resolve("bt01").resolve(tenFile));
+                ungVien.add(goc2.resolve("src").resolve("bt01").resolve("kho").resolve(tenFile));
                 goc2 = goc2.getParent();
             }
         } catch (Exception ignored) {

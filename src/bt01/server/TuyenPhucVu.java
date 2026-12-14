@@ -1,4 +1,7 @@
-package bt01;
+package bt01.server;
+import bt01.chung.NhatKy;
+import bt01.chung.GiaoThuc;
+import bt01.chung.CauHinh;
 
 import java.io.IOException;
 import java.net.Socket;

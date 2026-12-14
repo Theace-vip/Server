@@ -1,4 +1,12 @@
-package bt01;
+package bt01.server;
+
+import bt01.chung.CauHinh;
+import bt01.chung.NhatKy;
+import bt01.chung.ThongKe;
+import bt01.kho.IKho;
+import bt01.kho.Kho;
+import bt01.kho.KhoArrayBlockingQueue;
+import bt01.kho.KhoKhongAnToan;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -12,8 +20,9 @@ import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
-import java.util.Collections;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +37,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Server đa tuyến: tuyến chính chỉ lắng nghe và chấp nhận kết nối.
  * Mỗi client được một tuyến riêng trong ExecutorService phục vụ.
+ *
+ * Có hai cách chạy:
+ * - {@link #chayNen()}: chạy nền, dùng cho giao diện Swing.
+ * - {@link #chay()}: chặn tuyến gọi và nhận lệnh stats/status/stop từ console.
  */
 public class KhoServer {
 
@@ -67,6 +80,7 @@ public class KhoServer {
     private final Set<Socket> danhSachKetNoi = ConcurrentHashMap.newKeySet();
     private final AtomicInteger demTuyen = new AtomicInteger();
     private final AtomicBoolean daInBaoCao = new AtomicBoolean();
+    private final AtomicBoolean daThemHook = new AtomicBoolean();
     private final ServerSocket serverSocket;
     private DatagramSocket guiUdp;
     private volatile boolean dangChay = true;
@@ -124,26 +138,63 @@ public class KhoServer {
         return thongKe;
     }
 
-    /** Chạy server cho đến khi dừng. */
+    public boolean anToan() {
+        return anToan;
+    }
+
+    public boolean dangChay() {
+        return dangChay;
+    }
+
+    /** Số Monitor đang đăng ký, dùng cho giao diện. */
+    public int soMonitor() {
+        return danhSachMonitor.size();
+    }
+
+    /**
+     * Chạy server ở chế độ console: in bảng khởi động, nhận lệnh từ bàn phím,
+     * rồi chặn tuyến gọi cho tới khi dừng.
+     */
     public void chay() {
         inThongTinKhoiDong();
-
-        if (guiUdp != null) {
-            henGio.scheduleAtFixedRate(this::guiTrangThaiUdp, CauHinh.CHU_KY_GUI_UDP_MS,
-                    CauHinh.CHU_KY_GUI_UDP_MS, TimeUnit.MILLISECONDS);
-        }
+        khoiDongPhuTro();
 
         Thread lenhServer = new Thread(this::vongLapLenhServer, "Console-Server");
         lenhServer.setDaemon(true);
         lenhServer.start();
 
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            dangChay = false;
-            dongTaiNguyen();
-            inBaoCao("Server dừng (shutdown hook)");
-        }, "Shutdown-Server"));
+        NhatKy.ghi("Tuyến chính đang lắng nghe cổng TCP " + CauHinh.CONG_TCP);
+        vongLapChapNhan();
+        inBaoCao("Server dừng");
+    }
+
+    /** Chạy server ở chế độ nền (giao diện Swing gọi hàm này). */
+    public void chayNen() {
+        inThongTinKhoiDong();
+        khoiDongPhuTro();
 
         NhatKy.ghi("Tuyến chính đang lắng nghe cổng TCP " + CauHinh.CONG_TCP);
+        Thread tuyenChinh = new Thread(this::vongLapChapNhan, "Tuyen-chinh");
+        tuyenChinh.setDaemon(true);
+        tuyenChinh.start();
+    }
+
+    /** Bật gửi UDP định kỳ và móc dừng khi tiến trình thoát. */
+    private void khoiDongPhuTro() {
+        if (guiUdp != null) {
+            henGio.scheduleAtFixedRate(this::guiTrangThaiUdp, CauHinh.CHU_KY_GUI_UDP_MS,
+                    CauHinh.CHU_KY_GUI_UDP_MS, TimeUnit.MILLISECONDS);
+        }
+        if (daThemHook.compareAndSet(false, true)) {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                dangChay = false;
+                dongTaiNguyen();
+                inBaoCao("Server dừng (shutdown hook)");
+            }, "Shutdown-Server"));
+        }
+    }
+
+    private void vongLapChapNhan() {
         try {
             while (dangChay) {
                 Socket socket = serverSocket.accept();
@@ -159,30 +210,30 @@ public class KhoServer {
             if (dangChay) {
                 NhatKy.ghi("Lỗi khi chấp nhận kết nối: " + e.getMessage());
             }
-        } finally {
-            inBaoCao("Server dừng");
         }
     }
 
     private void inThongTinKhoiDong() {
-        System.out.println("==================================================");
-        System.out.println(CauHinh.moTa());
-        System.out.println("Kiểu kho         : " + kho.tenKieu());
-        System.out.println("SAFE_MODE        : " + anToan
+        NhatKy.dong("==================================================");
+        NhatKy.dong(CauHinh.moTa());
+        NhatKy.dong("Kiểu kho         : " + kho.tenKieu());
+        NhatKy.dong("SAFE_MODE        : " + anToan
                 + (anToan ? " – bật cơ chế đồng bộ"
                         : " – TẮT cơ chế đồng bộ (chỉ để minh họa lỗi)"));
-        System.out.println("Lệnh trên server : stats | status | stop");
-        inDiaChiMang();
-        System.out.println("==================================================");
-        System.out.flush();
+        NhatKy.dong("Lệnh trên server : stats | status | stop");
+        for (String dong : diaChiMang()) {
+            NhatKy.dong(dong);
+        }
+        NhatKy.dong("==================================================");
     }
 
     /**
-     * In địa chỉ IP của máy này để nhập vào client ở máy khác.
+     * Danh sách địa chỉ IPv4 của máy này để nhập vào client ở máy khác.
      * Server lắng nghe trên mọi cổng mạng của máy, nên chỉ cần đúng IP và cổng.
      */
-    private void inDiaChiMang() {
-        System.out.println("Địa chỉ cho client: " + CauHinh.CONG_TCP + " (TCP)"
+    public List<String> diaChiMang() {
+        List<String> ketQua = new ArrayList<>();
+        ketQua.add("Địa chỉ cho client: " + CauHinh.CONG_TCP + " (TCP)"
                 + (guiUdp == null ? "" : ", " + CauHinh.CONG_UDP + " (UDP cho Monitor)"));
         boolean timThay = false;
         try {
@@ -195,7 +246,7 @@ public class KhoServer {
                         continue;
                     }
                     String loai = diaChi.isSiteLocalAddress() ? "mạng LAN" : "mạng ngoài";
-                    System.out.println("  " + diaChi.getHostAddress() + "  (" + loai
+                    ketQua.add("  " + diaChi.getHostAddress() + "  (" + loai
                             + ", " + ni.getDisplayName() + ")");
                     timThay = true;
                 }
@@ -204,9 +255,9 @@ public class KhoServer {
             NhatKy.ghi("Không đọc được danh sách địa chỉ mạng: " + e.getMessage());
         }
         if (!timThay) {
-            System.out.println("  (không tìm thấy địa chỉ IPv4 nào, dùng ipconfig để xem)");
+            ketQua.add("  (không tìm thấy địa chỉ IPv4 nào, dùng ipconfig để xem)");
         }
-        System.out.println("Máy cùng mạng LAN: dùng IP ở trên. Máy khác mạng: xem mục 9 trong README.");
+        return ketQua;
     }
 
     /** Gửi gói UDP "KHO k/N" mỗi giây tới từng Monitor đã đăng ký. */
@@ -329,12 +380,11 @@ public class KhoServer {
         }
     }
 
-    /** In báo cáo thống kê ngay, dùng cho lệnh "stats" trên console. */
+    /** In báo cáo thống kê ngay, dùng cho lệnh "stats" trên console hoặc nút trên giao diện. */
     public void inBaoCaoNgay(String lyDo) {
         String baoCao = thongKe.baoCao(kho);
         NhatKy.ghi("In thống kê: " + lyDo);
-        System.out.println();
-        System.out.println(baoCao);
-        System.out.flush();
+        NhatKy.dong("");
+        NhatKy.dong(baoCao);
     }
 }

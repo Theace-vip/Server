@@ -1,4 +1,4 @@
-package bt01;
+package bt01.chung;
 
 /**
  * Tham số riêng của nhóm 05.

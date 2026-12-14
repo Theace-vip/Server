@@ -1,4 +1,5 @@
-package bt01;
+package bt01.kho;
+import bt01.chung.NhatKy;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

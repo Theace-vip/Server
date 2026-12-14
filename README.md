@@ -1,6 +1,6 @@
 # BT01 – Kho hàng Producer–Consumer qua mạng (nhóm 05)
 
-Project NetBeans (Java Application, Ant). Ngôn ngữ Java, giao diện console.
+Project NetBeans (Java Application, Ant). Ngôn ngữ Java, giao diện **Java Swing**.
 Máy chạy cần JDK 17 trở lên.
 
 | Tham số | Giá trị |
@@ -26,6 +26,7 @@ Lịch sử commit trên nhánh `main` giữ nguyên tác giả của từng ng�
 1. NetBeans > **File > Open Project**.
 2. Chọn thư mục project có `build.xml` và `nbproject/project.xml`.
 3. Bấm **Open Project**.
+4. Bấm **Run Project (F6)**. Cửa sổ chính của chương trình mở ra.
 
 Nếu nút **Open Project** bị mờ và ô **Project Name** trống: đang chọn sai thư mục,
 hoặc thư mục thiếu `nbproject/project.xml`. Phải chọn đúng thư mục có tệp đó.
@@ -33,42 +34,83 @@ hoặc thư mục thiếu `nbproject/project.xml`. Phải chọn đúng thư m�
 Nếu NetBeans báo thiếu `nbproject/build-impl.xml`: đóng project rồi mở lại, NetBeans tự tạo lại file này.
 Project dùng `build.xml` riêng nên vẫn build và chạy bình thường.
 
-## 2. Các lớp trong `src/bt01`
+## 2. Cấu trúc thư mục
+
+Mỗi thư mục làm một việc riêng:
+
+| Thư mục | Việc của thư mục |
+|---|---|
+| `src/bt01/ui` | Giao diện Swing: cửa sổ chính, cửa sổ Server, Producer, Consumer, Monitor, trang so sánh |
+| `src/bt01/server` | Server đa tuyến và tuyến phục vụ một client |
+| `src/bt01/client` | Client Producer, Consumer, Monitor và phần so sánh kho |
+| `src/bt01/kho` | Các kiểu kho: tự viết, `ArrayBlockingQueue`, bản cố ý sai |
+| `src/bt01/chung` | Tham số nhóm, cấu hình mạng, giao thức, nhật ký, thống kê |
+
+Các lớp chính:
 
 | Lớp | Việc nó làm |
 |---|---|
-| `CauHinh` | Tham số nhóm: cổng, N, dòng chào, `SAFE_MODE` |
-| `CauHinhMang` | Client nhận địa chỉ server và cổng từ dòng lệnh, tệp cấu hình hoặc tham số vị trí |
-| `Kho` | Kho đồng bộ: `synchronized` + `wait()`/`notifyAll()` |
-| `KhoArrayBlockingQueue` | Kho cùng chức năng, cài bằng `ArrayBlockingQueue` (nâng cao) |
-| `KhoKhongAnToan` | Kho cố ý sai, chỉ dùng cho bước demo 6 |
-| `IKho` | Giao diện chung của 3 kiểu kho |
-| `ThongKe` | Đếm PUT, GET, tồn kho, mã trùng, mã mất |
-| `KhoServer` | Server đa tuyến, gửi UDP cho Monitor, in thống kê |
-| `TuyenPhucVu` | Một tuyến phục vụ một client (PUT/GET/STATUS/QUIT/MONITOR) |
-| `ProducerClient` | Client Producer |
-| `ConsumerClient` | Client Consumer |
-| `MonitorClient` | Client Monitor (biểu đồ kho, báo mất tín hiệu) |
-| `SoSanhKho` | So sánh `Kho` với `ArrayBlockingQueue` |
+| `ui.UngDungUI` | Cửa sổ chính, chứa 5 thẻ. Đây là lớp chạy mặc định |
+| `ui.ManHinhServer` | Nút bật/dừng server, hình kho, thống kê, nhật ký |
+| `ui.ManHinhClient` | Cửa sổ Producer và Consumer (cùng bố cục) |
+| `ui.ManHinhMonitor` | Theo dõi kho qua UDP và báo mất tín hiệu |
+| `ui.ManHinhSoSanh` | Chạy phép so sánh hai kiểu kho |
+| `ui.BangKho` | Vẽ kho thành N ô |
+| `server.KhoServer` | Server đa tuyến, gửi UDP cho Monitor, in thống kê |
+| `server.TuyenPhucVu` | Một tuyến phục vụ một client (PUT/GET/STATUS/QUIT/MONITOR) |
+| `client.PhienProducer` | Một phiên Producer, bật và dừng được từ giao diện |
+| `client.PhienConsumer` | Một phiên Consumer |
+| `client.PhienMonitor` | Một phiên Monitor |
+| `client.ProducerClient`, `ConsumerClient`, `MonitorClient` | Bản chạy ở console, vẫn dùng được |
+| `client.SoSanhKho` | So sánh `Kho` với `ArrayBlockingQueue` |
+| `kho.Kho` | Kho đồng bộ: `synchronized` + `wait()`/`notifyAll()` |
+| `kho.KhoArrayBlockingQueue` | Kho cùng chức năng, cài bằng `ArrayBlockingQueue` |
+| `kho.KhoKhongAnToan` | Kho cố ý sai, chỉ dùng cho bước demo 6 |
+| `chung.CauHinh` | Tham số nhóm: cổng, N, dòng chào, `SAFE_MODE` |
+| `chung.CauHinhMang` | Client nhận địa chỉ server và cổng |
+| `chung.GiaoThuc` | Gửi và nhận một dòng UTF-8 |
+| `chung.NhatKy` | Nhật ký có giờ; giao diện đăng ký để nhận từng dòng |
+| `chung.ThongKe` | Đếm PUT, GET, tồn kho, mã trùng, mã mất |
 
 ## 3. Cách chạy
 
-### Cách A: trong NetBeans
+### Cách A: giao diện (khuyên dùng khi demo)
 
-Chuột phải project > **Properties** > **Run** > **Arguments**: điền tham số cho chương trình.
-Main class mặc định là `bt01.KhoServer`.
+```text
+ant run
+```
 
-Muốn chạy nhanh từng vai trò thì chuột phải chọn lớp (`ProducerClient`, `ConsumerClient`,
-`MonitorClient`) > **Run File**. Sau đó sửa tham số trong **Properties > Run > Arguments**.
+hoặc:
+
+```text
+javac -encoding UTF-8 -d build/classes -sourcepath src src/bt01/ui/UngDungUI.java
+java -cp build/classes bt01.ui.UngDungUI
+```
+
+Cửa sổ có 5 thẻ:
+
+1. **Server**: chọn kiểu kho, chọn N, bấm **Bắt đầu server**. Hình kho, số PUT, số GET,
+   tồn kho và nhật ký cập nhật ngay. Bấm **Dừng server** khi xong.
+2. **Producer**: nhập máy server, cổng, tên, số lần (0 = không giới hạn), bấm **Bắt đầu gửi hàng**.
+3. **Consumer**: như thẻ Producer, bấm **Bắt đầu lấy hàng**.
+4. **Monitor**: nhập cổng UDP nhận (chạy cùng máy với Server thì dùng 8015), bấm **Bắt đầu theo dõi**.
+5. **So sánh kho**: bấm **Chạy so sánh**.
+
+Chạy nhiều vai trò cùng lúc: bấm **Bắt đầu** ở thẻ Server, Producer, Consumer, Monitor.
+Mỗi thẻ chạy độc lập nên một vai trò dừng không ảnh hưởng vai trò khác.
+
+Chạy client ở máy khác: mở cùng chương trình, chỉ dùng thẻ Producer, Consumer hoặc Monitor,
+nhập IP của máy Server vào ô **Máy server**.
 
 ### Cách B: dòng lệnh (Ant)
 
 ```text
 ant compile
-ant run                 # server, SAFE_MODE = true
-ant run-unsafe          # server, SAFE_MODE = false (chỉ để minh họa lỗi)
-ant run-queue           # server, kho ArrayBlockingQueue
-ant run-producer        # sửa tham số trong build.xml hoặc -Dproducer.args="..."
+ant run                 # giao diện chính
+ant run-server          # server ở console, SAFE_MODE = true
+ant run-unsafe          # server ở console, SAFE_MODE = false (chỉ để minh họa lỗi)
+ant run-queue           # server ở console, kho ArrayBlockingQueue
+ant run-producer        # Producer ở console
 ant run-consumer
 ant run-monitor
 ant run-sosanh
@@ -77,34 +119,37 @@ ant run-sosanh
 ### Cách C: dòng lệnh (javac/java)
 
 ```text
-javac -encoding UTF-8 -d build/classes src/bt01/*.java
+javac -encoding UTF-8 -d build/classes -sourcepath src src/bt01/ui/UngDungUI.java
+javac -encoding UTF-8 -d build/classes -sourcepath src src/bt01/server/KhoServer.java
 
-java -cp build/classes bt01.KhoServer
-java -cp build/classes bt01.ProducerClient <ip-server> P1
-java -cp build/classes bt01.ConsumerClient <ip-server> C1
-java -cp build/classes bt01.MonitorClient <ip-server> 8005
-java -cp build/classes bt01.SoSanhKho
+java -cp build/classes bt01.ui.UngDungUI
+java -cp build/classes bt01.server.KhoServer
+java -cp build/classes bt01.client.ProducerClient <ip-server> P1
+java -cp build/classes bt01.client.ConsumerClient <ip-server> C1
+java -cp build/classes bt01.client.MonitorClient <ip-server> 8005
+java -cp build/classes bt01.client.SoSanhKho
 ```
 
 Tham số thứ ba của Producer/Consumer là số lần gửi/lấy. Bỏ trống thì chạy mãi.
 
 ### Cách D: tệp cấu hình hoặc tham số (R3)
 
-Client nhận địa chỉ server theo các cách dưới đây. Thứ tự ưu tiên: `--host`/`--port` > tệp cấu hình > tham số vị trí. Nếu không chỉ định, dùng `127.0.0.1:7005`.
+Client console nhận địa chỉ server theo các cách dưới đây. Thứ tự ưu tiên:
+`--host`/`--port` > tệp cấu hình > tham số vị trí. Nếu không chỉ định, dùng `127.0.0.1:7005`.
 Khi đã có `--host` hoặc tệp cấu hình, tham số vị trí đầu tiên là tên client.
 
 ```text
 # 1) Tham số dòng lệnh
-java -cp build/classes bt01.ProducerClient --host 192.168.1.20 --port 7005 P1
-java -cp build/classes bt01.ConsumerClient --host ten-may-chu --port 7005 C1
-java -cp build/classes bt01.MonitorClient --host 192.168.1.20 --udp 8005
+java -cp build/classes bt01.client.ProducerClient --host 192.168.1.20 --port 7005 P1
+java -cp build/classes bt01.client.ConsumerClient --host ten-may-chu --port 7005 C1
+java -cp build/classes bt01.client.MonitorClient --host 192.168.1.20 --udp 8005
 
 # 2) Tệp cấu hình: chỉ định bằng --config
-java -cp build/classes bt01.ProducerClient --config cau-hinh.properties P1
-java -cp build/classes bt01.ConsumerClient --config D:/cfg/may-c2.properties C1
+java -cp build/classes bt01.client.ProducerClient --config cau-hinh.properties P1
+java -cp build/classes bt01.client.ConsumerClient --config D:/cfg/may-c2.properties C1
 
 # 3) Tham số vị trí cũ
-java -cp build/classes bt01.ConsumerClient 192.168.1.20 C1
+java -cp build/classes bt01.client.ConsumerClient 192.168.1.20 C1
 ```
 
 Nội dung tệp `cau-hinh.properties` (có sẵn trong project):
@@ -120,19 +165,13 @@ Với Monitor, số đầu tiên còn lại sau các tuỳ chọn là cổng UDP
 Tham số sai (cổng không phải số, thiếu giá trị, thiếu tệp) in thông báo lỗi và hướng dẫn.
 Gõ `--help` để xem hướng dẫn.
 
-Client in IP đã phân giải và IP cục bộ ngay sau khi kết nối. Lệnh dưới đây kết nối tới `127.0.0.1:7005`, in cách dùng, rồi chạy theo tệp cấu hình mặc định:
-
-```text
-java -cp build/classes bt01.ProducerClient --host 127.0.0.1 --port 7005 P1 1
-java -cp build/classes bt01.ConsumerClient --help
-java -cp build/classes bt01.ConsumerClient --config cau-hinh.properties C1 1
-```
+Client in IP đã phân giải và IP cục bộ ngay sau khi kết nối.
 
 Trên Windows, nếu chữ tiếng Việt bị lỗi trong `cmd`, chạy `chcp 65001` trước.
 
 ## 4. Nhật ký (R4) và giao thức (R5)
 
-Server ghi ra console ngày giờ đến mili giây, tên luồng thực tế, IP, tên máy
+Server ghi ra nhật ký ngày giờ đến mili giây, tên luồng thực tế, IP, tên máy
 và cổng TCP nguồn của client cho từng phiên. Nếu DNS không phân giải ngược được,
 `getHostName()` có thể trả lại IP. Log gửi UDP ghi thêm cổng UDP đích.
 Mỗi client in IP cục bộ của socket và IP server đã phân giải khi kết nối.
@@ -142,7 +181,8 @@ Khi demo, lưu log có ít nhất hai IP client khác nhau thuộc mạng khác 
 TCP 7005 dùng UTF-8 chuẩn. Mỗi lệnh và phản hồi kết thúc bằng LF (0x0A).
 Bên nhận cũng đọc được CRLF. Biên dịch lại cả server và client trước khi chạy.
 Tên lệnh không phân biệt hoa thường. Mã hàng là một từ, không có khoảng trắng.
-Client chờ phản hồi trước khi gửi lệnh tiếp theo. PUT chờ khi kho đầy, GET chờ khi kho rỗng. QUIT hợp lệ đóng phiên sau BYE.
+Client chờ phản hồi trước khi gửi lệnh tiếp theo. PUT chờ khi kho đầy, GET chờ khi kho rỗng.
+QUIT hợp lệ đóng phiên sau BYE.
 UDP gửi một chuỗi UTF-8 `KHO <k>/<N>` mỗi gói, không thêm LF.
 
 | Lệnh | Phản hồi |
@@ -170,62 +210,51 @@ Lỗi có dạng `ERR <mã> <mô tả>`. Client có thể gửi tiếp lệnh tr
 `tracert <ip-server>`. Ghi lại IP máy S và IP từng máy client. Client phải dùng IP mà
 máy server thấy được, không dùng `127.0.0.1`.
 
-**Bước 1 – Máy S chạy server.**
+**Bước 1 – Máy S mở chương trình và bật server.** Thẻ **Server**, bấm **Bắt đầu server**.
+Thấy dòng `[G05] KhoHang Producer-Consumer`, `N = 3`, cổng TCP 7005 và trạng thái
+`Đang chạy – lắng nghe cổng TCP 7005`.
 
-```text
-java -cp build/classes bt01.KhoServer
-```
+**Bước 2 – Client chạy trên máy riêng.** C1 là Producer, C2 là Consumer.
+Mở chương trình trên mỗi máy, nhập IP máy S, bấm **Bắt đầu gửi hàng** và **Bắt đầu lấy hàng**.
+Nhật ký server ghi `Tuyen-01 ... ip=...`. Hàng đi từ máy Producer sang máy Consumer.
 
-Thấy dòng `[G05] KhoHang Producer-Consumer`, `N = 3`, cổng TCP 7005.
-
-**Bước 2 – Client chạy trên máy riêng.** C1 là Producer, C2 là Consumer. C3, C4 thêm vai trò.
-
-```text
-java -cp build/classes bt01.ProducerClient <ip-server> P1
-java -cp build/classes bt01.ConsumerClient <ip-server> C1
-```
-
-Log server ghi `Tuyen-01 ... ip=...`. Hàng đi từ máy Producer sang máy Consumer.
-
-**Bước 3 – Chỉ ra lúc kho đầy và lúc kho trống.** Chỉ chạy Producer: kho đầy 3/3,
-log có `Tuyen-xx chờ – kho đầy (3/3) ip=...`. Chỉ chạy Consumer: log có
+**Bước 3 – Chỉ ra lúc kho đầy và lúc kho trống.** Chỉ bấm Producer: hình kho đầy 3 ô,
+nhật ký có `Tuyen-xx chờ – kho đầy (3/3) ip=...`. Chỉ bấm Consumer: nhật ký có
 `Tuyen-xx chờ – kho trống (0/3) ip=...`.
 
-**Bước 4 – Tắt Consumer 10 giây.** Producer bị chặn khi kho đầy. Chạy lại Consumer thì
-Producer tiếp tục.
+**Bước 4 – Tắt Consumer 10 giây.** Bấm **Dừng** ở thẻ Consumer. Producer bị chặn khi kho đầy.
+Bấm **Bắt đầu lấy hàng** lại thì Producer tiếp tục.
 
-**Bước 5 – Dừng hệ thống.** Gõ `stop` ở console server (hoặc `stats` để xem trước).
+**Bước 5 – Dừng hệ thống.** Bấm **Xem thống kê** rồi **Dừng server**.
 Server in tổng PUT, tổng GET, tồn kho, kết quả kiểm tra `PUT = GET + tồn kho`,
-mã bị lấy trùng, mã bị mất. Khi dừng, server đóng các kết nối client để tiến trình thoát hẳn.
+mã bị lấy trùng, mã bị mất. Khi dừng, server đóng các kết nối client.
 
-**Bước 6 – Chạy với `SAFE_MODE = false`.**
+**Bước 6 – Chạy với `SAFE_MODE = false`.** Chọn kiểu kho **Không an toàn (demo lỗi)**
+rồi bấm **Bắt đầu server**. Nhật ký in
+`SAFE_MODE : false (TẮT cơ chế đồng bộ – chỉ để minh họa lỗi)`.
+Cho tất cả client chạy cùng lúc. Bước 5 cho thấy `SAI`, có mã bị mất
+(và có thể có mã bị lấy trùng). Đây là chế độ cố ý sai để so sánh, không dùng khi demo đúng.
 
-```text
-java -cp build/classes bt01.KhoServer --unsafe
-```
-
-Dòng khởi động in `SAFE_MODE : false (TẮT cơ chế đồng bộ – chỉ để minh họa lỗi)`.
-Cho tất cả client chạy cùng lúc. Báo cáo hiện `SAI`, có mã bị mất (và có thể có mã bị lấy trùng).
-Đây là chế độ cố ý sai để so sánh, không dùng khi demo đúng.
+Bản console của bước 6: `ant run-unsafe`.
 
 ## 6. Monitor (phần nâng cao)
 
-```text
-java -cp build/classes bt01.MonitorClient <ip-server> 8005
-```
+Thẻ **Monitor**: nhập máy server, cổng TCP 7005, cổng UDP nhận, bấm **Bắt đầu theo dõi**.
 
-- Monitor đăng ký qua TCP bằng lệnh `MONITOR 8005`.
+- Monitor đăng ký qua TCP bằng lệnh `MONITOR <cổng UDP>`.
 - Server lấy IP từ kết nối TCP đó, mỗi giây gửi gói UDP `KHO k/3` tới cổng đó.
-- Monitor vẽ biểu đồ: `KHO [##.] 2/3`.
-- Quá 3 giây không nhận gói, Monitor in `MẤT TÍN HIỆU`.
+- Monitor vẽ kho theo thời gian thực và ghi `Kho k/N`.
+- Quá 3 giây không nhận gói, Monitor ghi `MẤT TÍN HIỆU` màu đỏ.
 
 Nếu chạy Monitor trên cùng máy với Server, dùng cổng UDP khác (ví dụ 8015) vì server
 đang dùng 8005.
 
 ## 7. So sánh `Kho` với `ArrayBlockingQueue`
 
+Thẻ **So sánh kho**, bấm **Chạy so sánh**.
+
 ```text
-java -cp build/classes bt01.SoSanhKho
+java -cp build/classes bt01.client.SoSanhKho
 ```
 
 Chương trình chạy 2 Producer và 2 Consumer trên từng kiểu kho, in kết quả và số dòng
@@ -234,7 +263,7 @@ mã nguồn của hai lớp. `ArrayBlockingQueue` ngắn hơn vì không phải 
 
 ## 8. R6 – Xử lý lỗi mạng
 
-Mọi mốc thời gian nằm trong `CauHinh.java`.
+Mọi mốc thời gian nằm trong `chung/CauHinh.java`.
 
 | Việc | Giá trị | Hằng số |
 |---|---|---|
@@ -249,12 +278,12 @@ Mọi mốc thời gian nằm trong `CauHinh.java`.
 ### 8.1. Phía client
 
 - Kết nối bằng `connect(địa chỉ, 5000)`, không dùng `new Socket(ip, cổng)` vì hàm này chờ vô hạn.
-- Mất kết nối: in `MẤT KẾT NỐI tới <ip>:7005 – <lý do>` rồi tự kết nối lại.
+- Mất kết nối: ghi `MẤT KẾT NỐI tới <ip>:7005 – <lý do>` rồi tự kết nối lại.
   Lý do được viết rõ: `hết thời gian chờ kết nối/phản hồi`, `không kết nối được
   (server chưa chạy hoặc chặn cổng?)`, hoặc thông báo của Java.
 - Sau khi kết nối lại, Producer gửi tiếp với số thứ tự mới nên không trùng mã đã gửi.
-- Sau 5 lần không được, client in tổng số hàng đã gửi/lấy rồi dừng.
-- `getSoTimeout()` không đặt cho lúc chờ phản hồi PUT/GET, vì kho có thể đầy hoặc
+- Sau 5 lần không được, client ghi tổng số hàng đã gửi/lấy rồi dừng.
+- Không đặt thời gian chờ cho lúc chờ phản hồi PUT/GET, vì kho có thể đầy hoặc
   trống rất lâu; khoảng chờ đó do server điều khiển.
 - Monitor cũng kết nối có timeout và nhận UDP bằng `setSoTimeout(500)`.
 
@@ -274,31 +303,31 @@ Mọi mốc thời gian nằm trong `CauHinh.java`.
 
 **Thử 1 – client mất mạng khi đang chờ hàng.**
 
-1. Chạy server, chạy 2 Consumer, chưa chạy Producer.
-2. Tắt đột ngột một Consumer (đóng cửa sổ hoặc `taskkill /F /PID <pid>`).
-3. Sau khoảng 3 giây, log server có:
+1. Bật server và 2 Consumer, chưa bật Producer.
+2. Tắt đột ngột một Consumer (đóng cửa sổ chương trình ở máy đó).
+3. Sau khoảng 3 giây, nhật ký server có:
    `Tuyen-xx client mất mạng khi đang chờ hàng (ip=...) – đóng socket, xóa khỏi danh sách kết nối`
    và `đã dọn xong, còn 1 kết nối đang phục vụ`.
-4. Chạy Producer: Consumer còn lại vẫn nhận đủ hàng.
+4. Bật Producer: Consumer còn lại vẫn nhận đủ hàng.
 
 **Thử 2 – client tự kết nối lại.**
 
-1. Chạy Consumer trước, khi server chưa chạy. Client in `MẤT KẾT NỐI ... không kết nối được`
+1. Bật Consumer trước, khi server chưa chạy. Client ghi `MẤT KẾT NỐI ... không kết nối được`
    và `Kết nối lại lần 1/5`.
-2. Trong 10 giây, chạy server. Client nhận dòng chào và tiếp tục làm việc.
+2. Trong 10 giây, bật server. Client nhận dòng chào và tiếp tục làm việc.
 
 **Thử 3 – kết nối có timeout.**
 
-1. Chạy `java -cp build/classes bt01.ProducerClient 192.0.2.1 P9 1`.
-2. Sau 5 giây, client in `hết thời gian chờ kết nối/phản hồi` rồi thử lại 5 lần.
+1. Chạy `java -cp build/classes bt01.client.ProducerClient 192.0.2.1 P9 1`.
+2. Sau 5 giây, client ghi `hết thời gian chờ kết nối/phản hồi` rồi thử lại 5 lần.
 
 ## 9. Chạy trên nhiều máy và khác mạng
 
 Trong code không có gì chặn máy khác mạng:
 
 - Server mở `ServerSocket(7005)` trên mọi cổng mạng của máy, không chỉ `127.0.0.1`.
-- Client nhận địa chỉ IP hoặc tên miền ở tham số đầu tiên.
-- Khi khởi động, server in danh sách IPv4 của máy, ghi rõ mạng LAN hay mạng ngoài.
+- Client nhận địa chỉ IP hoặc tên miền trong ô **Máy server** hoặc ở tham số dòng lệnh.
+- Khi khởi động, nhật ký server in danh sách IPv4 của máy, ghi rõ mạng LAN hay mạng ngoài.
 
 Muốn máy khác kết nối được thì mạng phải cho phép. Làm theo thứ tự sau.
 
@@ -317,7 +346,7 @@ netsh advfirewall firewall add rule name="BT01 UDP 8005" dir=in action=allow pro
 powershell Test-NetConnection <ip-server> -Port 7005
 ```
 
-3. Dùng đúng IP mà server in ra (ví dụ `192.168.1.20`), không dùng `127.0.0.1`,
+3. Dùng đúng IP mà nhật ký server in ra (ví dụ `192.168.1.20`), không dùng `127.0.0.1`,
    trừ khi client chạy cùng máy với server.
 
 ### 9.2. Máy khác mạng (qua Internet)
@@ -354,8 +383,9 @@ Cách này dùng được UDP nên Monitor chạy được từ xa.
 
 ## 10. Ghi chú kỹ thuật
 
-- `SAFE_MODE` là hằng trong `CauHinh` (mặc định `true`). Server đổi bằng tham số dòng lệnh:
-  `--unsafe` (hoặc `--safe=false`) tắt đồng bộ, `--safe` bật lại. Dòng khởi động in giá trị thật.
+- `SAFE_MODE` là hằng trong `CauHinh` (mặc định `true`). Trong giao diện, chọn kiểu kho
+  **Không an toàn (demo lỗi)** để tắt đồng bộ. Bản console dùng `--unsafe`
+  (hoặc `--safe=false`) để tắt, `--safe` bật lại. Dòng khởi động in giá trị thật.
 - `Kho` kiểm tra điều kiện trong vòng `while`, không dùng `if`, vì sau khi được đánh thức
   tuyến khác có thể đã lấy hoặc thêm hàng trước.
 - `IKho.datHang(...)` và `IKho.layHang(...)` có tham số thời gian chờ. Truyền `0` là chờ mãi
@@ -372,3 +402,5 @@ Cách này dùng được UDP nên Monitor chạy được từ xa.
   Monitor đã ngắt.
 - Ghi chú về TCP: nếu client đóng kết nối mà server chưa thấy, lần ghi đầu tiên vẫn có thể
   thành công. Khi đó hàng được tính là đã giao. Server trả hàng lại kho khi lần ghi báo lỗi.
+- Giao diện chạy nền: `KhoServer.chayNen()` mở server không chặn cửa sổ; nút **Dừng server**
+  gọi `dungServer()`. Thẻ Server đọc kho và thống kê 400 ms một lần.

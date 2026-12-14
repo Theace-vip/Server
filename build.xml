@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     Project NetBeans (Java Application, Ant) cho BT01 – nhom 05.
+    Giao dien chinh: bt01.ui.UngDungUI.
     Mo bang: NetBeans > File > Open Project > chon thu muc NHOM05_BT01.
     Build va chay bang Ant, hoac bam Run (F6) trong NetBeans.
 -->
@@ -14,7 +15,7 @@
     <property name="build.classes.dir" value="${build.dir}/classes"/>
     <property name="dist.dir" value="dist"/>
     <property name="dist.jar" value="${dist.dir}/NHOM05_BT01.jar"/>
-    <property name="main.class" value="bt01.KhoServer"/>
+    <property name="main.class" value="bt01.ui.UngDungUI"/>
     <property name="javac.source" value="17"/>
     <property name="javac.target" value="17"/>
     <property name="source.encoding" value="UTF-8"/>
@@ -49,7 +50,7 @@
         </jar>
     </target>
 
-    <target name="run" depends="compile" description="Chay server (mac dinh, SAFE_MODE = true).">
+    <target name="run" depends="compile" description="Mo giao dien chinh (Server, Producer, Consumer, Monitor).">
         <java classname="${main.class}" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dfile.encoding=UTF-8"/>
@@ -59,9 +60,17 @@
         </java>
     </target>
 
+    <target name="run-server" depends="compile" description="Chay server o console (SAFE_MODE = true).">
+        <java classname="bt01.server.KhoServer" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <arg line="${server.args}"/>
+        </java>
+    </target>
+
     <target name="run-unsafe" depends="compile"
-            description="Chay server voi SAFE_MODE = false (chi de minh hoa loi).">
-        <java classname="bt01.KhoServer" classpath="${build.classes.dir}"
+            description="Chay server o console voi SAFE_MODE = false (chi de minh hoa loi).">
+        <java classname="bt01.server.KhoServer" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dstdout.encoding=UTF-8"/>
             <arg line="--unsafe"/>
@@ -69,32 +78,32 @@
     </target>
 
     <target name="run-queue" depends="compile"
-            description="Chay server voi kho ArrayBlockingQueue.">
-        <java classname="bt01.KhoServer" classpath="${build.classes.dir}"
+            description="Chay server o console voi kho ArrayBlockingQueue.">
+        <java classname="bt01.server.KhoServer" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dstdout.encoding=UTF-8"/>
             <arg line="--queue"/>
         </java>
     </target>
 
-    <target name="run-producer" depends="compile" description="Chay ProducerClient.">
-        <java classname="bt01.ProducerClient" classpath="${build.classes.dir}"
+    <target name="run-producer" depends="compile" description="Chay ProducerClient o console.">
+        <java classname="bt01.client.ProducerClient" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dstdout.encoding=UTF-8"/>
             <arg line="${producer.args}"/>
         </java>
     </target>
 
-    <target name="run-consumer" depends="compile" description="Chay ConsumerClient.">
-        <java classname="bt01.ConsumerClient" classpath="${build.classes.dir}"
+    <target name="run-consumer" depends="compile" description="Chay ConsumerClient o console.">
+        <java classname="bt01.client.ConsumerClient" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dstdout.encoding=UTF-8"/>
             <arg line="${consumer.args}"/>
         </java>
     </target>
 
-    <target name="run-monitor" depends="compile" description="Chay MonitorClient.">
-        <java classname="bt01.MonitorClient" classpath="${build.classes.dir}"
+    <target name="run-monitor" depends="compile" description="Chay MonitorClient o console.">
+        <java classname="bt01.client.MonitorClient" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dstdout.encoding=UTF-8"/>
             <arg line="${monitor.args}"/>
@@ -102,13 +111,13 @@
     </target>
 
     <target name="run-sosanh" depends="compile" description="So sanh Kho voi ArrayBlockingQueue.">
-        <java classname="bt01.SoSanhKho" classpath="${build.classes.dir}"
+        <java classname="bt01.client.SoSanhKho" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-Dstdout.encoding=UTF-8"/>
         </java>
     </target>
 
-    <target name="debug" depends="compile" description="Chay server o che do debug.">
+    <target name="debug" depends="compile" description="Chay giao dien o che do debug.">
         <java classname="${main.class}" classpath="${build.classes.dir}"
               fork="true" failonerror="true">
             <jvmarg value="-agentlib:jdwp=transport=dt_socket,address=8000,server=y,suspend=y"/>

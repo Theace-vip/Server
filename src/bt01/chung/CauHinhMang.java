@@ -1,4 +1,4 @@
-package bt01;
+package bt01.chung;
 
 import java.io.IOException;
 import java.io.Reader;

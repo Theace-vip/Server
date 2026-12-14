@@ -1,4 +1,4 @@
-package bt01;
+package bt01.kho;
 
 import java.util.ArrayList;
 import java.util.List;
