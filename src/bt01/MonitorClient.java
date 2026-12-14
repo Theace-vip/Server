@@ -4,28 +4,46 @@ import java.io.IOException;
 import java.net.BindException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * Monitor (phần nâng cao): đăng ký với server qua TCP, nhận gói UDP "KHO k/N" mỗi giây,
  * hiển thị biểu đồ kho bằng ký tự và báo "mất tín hiệu" nếu quá 3 giây không nhận gói.
  *
- * Cách chạy: java bt01.MonitorClient <ip-server> [cổng-UDP-của-monitor]
+ * R3 – Địa chỉ server lấy từ --host/--port, từ tệp --config, hoặc từ tham số vị trí đầu.
+ * Cách chạy: java bt01.MonitorClient [--host <ip>] [--port <cổng>] [--udp <cổng-UDP>]
+ *                                        [cổng-UDP] [--config <tệp>]
  * Chú ý: không chạy Monitor trên cùng máy với Server nếu dùng cùng cổng 8005.
  */
 public class MonitorClient {
 
     public static void main(String[] args) {
-        String ipServer = args.length > 0 ? args[0] : "127.0.0.1";
-        int congUdp = CauHinh.CONG_UDP;
-        if (args.length > 1) {
+        if (CauHinhMang.coYeuCauTroGiup(args)) {
+            System.out.println(CauHinhMang.huongDan());
+            return;
+        }
+
+        CauHinhMang mang;
+        try {
+            mang = CauHinhMang.doc(args);
+        } catch (IllegalArgumentException e) {
+            System.out.println("[Monitor] " + e.getMessage());
+            System.out.println(CauHinhMang.huongDan());
+            return;
+        }
+
+        List<String> conLai = mang.thamSoTuDo();
+        int congUdp = mang.congUdp();
+        if (!conLai.isEmpty()) {
             try {
-                congUdp = Integer.parseInt(args[1]);
+                congUdp = Integer.parseInt(conLai.get(0));
             } catch (NumberFormatException e) {
-                System.out.println("[Monitor] Cổng UDP không hợp lệ: " + args[1]);
-                System.out.println("Cách chạy: java bt01.MonitorClient <ip-server> [cổng-UDP]");
+                System.out.println("[Monitor] Cổng UDP không hợp lệ: " + conLai.get(0));
+                System.out.println(CauHinhMang.huongDan());
                 return;
             }
         }
@@ -34,8 +52,10 @@ public class MonitorClient {
             return;
         }
 
+        System.out.println("[Monitor] " + mang.moTa());
+
         try (DatagramSocket udp = new DatagramSocket(congUdp)) {
-            chay(udp, ipServer, congUdp);
+            chay(udp, mang, congUdp);
         } catch (BindException e) {
             System.out.println("[Monitor] Không mở được cổng UDP " + congUdp
                     + " (cổng đang bị chương trình khác dùng). Chọn một cổng UDP khác.");
@@ -44,8 +64,8 @@ public class MonitorClient {
         }
     }
 
-    private static void chay(DatagramSocket udp, String ipServer, int congUdp) throws IOException {
-        try (Socket tcp = ketNoi(ipServer)) {
+    private static void chay(DatagramSocket udp, CauHinhMang mang, int congUdp) throws IOException {
+        try (Socket tcp = ketNoi(mang)) {
             // R6: nhận UDP bằng setSoTimeout, mỗi lần chờ tối đa 500 ms rồi kiểm tra mất tín hiệu
             udp.setSoTimeout(CauHinh.THOI_GIAN_CHO_UDP_MS);
 
@@ -113,16 +133,16 @@ public class MonitorClient {
             String lyDo = e instanceof SocketTimeoutException
                     ? "hết thời gian chờ kết nối (" + CauHinh.THOI_GIAN_KET_NOI_MS / 1000 + " giây)"
                     : e.getMessage();
-            System.out.println("[Monitor] MẤT KẾT NỐI – không kết nối được tới server " + ipServer + ":"
-                    + CauHinh.CONG_TCP + " (" + lyDo + ")");
+            System.out.println("[Monitor] MẤT KẾT NỐI – không kết nối được tới server "
+                    + mang.mayChu() + ":" + mang.cong() + " (" + lyDo + ")");
         }
     }
 
-    /** Mở kết nối TCP có timeout (R6). */
-    private static Socket ketNoi(String ipServer) throws IOException {
+    /** Mở kết nối TCP có timeout (R6), dùng địa chỉ và cổng từ cấu hình client. */
+    private static Socket ketNoi(CauHinhMang mang) throws IOException {
         Socket socket = new Socket();
         try {
-            socket.connect(new java.net.InetSocketAddress(ipServer, CauHinh.CONG_TCP),
+            socket.connect(new InetSocketAddress(mang.mayChu(), mang.cong()),
                     CauHinh.THOI_GIAN_KET_NOI_MS);
             socket.setTcpNoDelay(true);
             socket.setSoTimeout(CauHinh.THOI_GIAN_CHO_CHAO_MS);

@@ -58,6 +58,8 @@ public class KhoServer {
     }
 
     private final IKho kho;
+    /** Giá trị SAFE_MODE thực tế của lần chạy này (R2). */
+    private final boolean anToan;
     private final ThongKe thongKe = new ThongKe();
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final ScheduledExecutorService henGio = Executors.newSingleThreadScheduledExecutor();
@@ -69,8 +71,9 @@ public class KhoServer {
     private DatagramSocket guiUdp;
     private volatile boolean dangChay = true;
 
-    public KhoServer(IKho kho) throws IOException {
+    public KhoServer(IKho kho, boolean anToan) throws IOException {
         this.kho = kho;
+        this.anToan = anToan;
         this.serverSocket = new ServerSocket(CauHinh.CONG_TCP);
         try {
             this.guiUdp = new DatagramSocket(CauHinh.CONG_UDP);
@@ -87,6 +90,8 @@ public class KhoServer {
             String a = arg.toLowerCase();
             if (a.equals("--unsafe") || a.equals("--safe=false")) {
                 anToan = false;
+            } else if (a.equals("--safe") || a.equals("--safe=true")) {
+                anToan = true;
             } else if (a.equals("--queue") || a.equals("--blockingqueue")) {
                 dungQueue = true;
             }
@@ -102,7 +107,7 @@ public class KhoServer {
         }
 
         try {
-            new KhoServer(kho).chay();
+            new KhoServer(kho, anToan).chay();
         } catch (BindException e) {
             System.err.println("Không mở được cổng TCP " + CauHinh.CONG_TCP + " cho server.");
             System.err.println("Có thể một server khác đang chạy hoặc cổng đã bị chương trình khác chiếm.");
@@ -163,16 +168,9 @@ public class KhoServer {
         System.out.println("==================================================");
         System.out.println(CauHinh.moTa());
         System.out.println("Kiểu kho         : " + kho.tenKieu());
-        System.out.println("SAFE_MODE        : " + CauHinh.SAFE_MODE);
-        String cheDo;
-        if (kho instanceof KhoKhongAnToan) {
-            cheDo = "KHÔNG an toàn (chỉ để minh họa lỗi)";
-        } else if (kho instanceof KhoArrayBlockingQueue) {
-            cheDo = "an toàn – dùng ArrayBlockingQueue";
-        } else {
-            cheDo = "an toàn – dùng synchronized + wait/notifyAll";
-        }
-        System.out.println("Chế độ đang chạy : " + cheDo);
+        System.out.println("SAFE_MODE        : " + anToan
+                + (anToan ? " – bật cơ chế đồng bộ"
+                        : " – TẮT cơ chế đồng bộ (chỉ để minh họa lỗi)"));
         System.out.println("Lệnh trên server : stats | status | stop");
         inDiaChiMang();
         System.out.println("==================================================");

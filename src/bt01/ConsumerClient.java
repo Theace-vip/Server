@@ -5,28 +5,46 @@ import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.util.List;
 
 /**
  * Client Consumer: lặp gửi GET, in mã hàng nhận được.
+ *
+ * R3 – Địa chỉ server lấy từ --host/--port, từ tệp --config, hoặc từ tham số vị trí đầu.
  *
  * R6 – Xử lý lỗi mạng:
  * - Kết nối TCP có timeout (CauHinh.THOI_GIAN_KET_NOI_MS).
  * - Mất kết nối: client in lý do rõ ràng rồi tự kết nối lại (tối đa CauHinh.SO_LAN_KET_NOI_LAI lần).
  *
- * Cách chạy: java bt01.ConsumerClient <ip-server> [tên-consumer] [số-lần, 0 = vô hạn]
+ * Cách chạy: java bt01.ConsumerClient [--host <ip>] [--port <cổng>] [--config <tệp>]
+ *                                        [tên-consumer] [số-lần, 0 = vô hạn]
  */
 public class ConsumerClient {
 
     public static void main(String[] args) {
-        String ipServer = args.length > 0 ? args[0] : "127.0.0.1";
-        String ten = args.length > 1 ? args[1] : "C1";
+        if (CauHinhMang.coYeuCauTroGiup(args)) {
+            System.out.println(CauHinhMang.huongDan());
+            return;
+        }
+
+        CauHinhMang mang;
+        try {
+            mang = CauHinhMang.doc(args);
+        } catch (IllegalArgumentException e) {
+            System.out.println("[Consumer] " + e.getMessage());
+            System.out.println(CauHinhMang.huongDan());
+            return;
+        }
+
+        List<String> conLai = mang.thamSoTuDo();
+        String ten = conLai.size() > 0 ? conLai.get(0) : "C1";
         int soLan = 0; // 0 = lấy mãi
-        if (args.length > 2) {
+        if (conLai.size() > 1) {
             try {
-                soLan = Integer.parseInt(args[2]);
+                soLan = Integer.parseInt(conLai.get(1));
             } catch (NumberFormatException e) {
-                System.out.println("[Consumer] Số lần lấy không hợp lệ: " + args[2]);
-                System.out.println("Cách chạy: java bt01.ConsumerClient <ip-server> [tên] [số lần]");
+                System.out.println("[Consumer] Số lần lấy không hợp lệ: " + conLai.get(1));
+                System.out.println(CauHinhMang.huongDan());
                 return;
             }
             if (soLan < 0) {
@@ -38,11 +56,13 @@ public class ConsumerClient {
         int soLanNhan = 0;
         int lanThu = 0;
 
+        System.out.println("[Consumer " + ten + "] " + mang.moTa());
+
         while (true) {
-            System.out.println("[Consumer " + ten + "] Kết nối tới " + ipServer + ":"
-                    + CauHinh.CONG_TCP + " (chờ tối đa "
+            System.out.println("[Consumer " + ten + "] Kết nối tới " + mang.mayChu() + ":"
+                    + mang.cong() + " (chờ tối đa "
                     + CauHinh.THOI_GIAN_KET_NOI_MS / 1000 + " giây)");
-            try (Socket socket = ketNoi(ipServer)) {
+            try (Socket socket = ketNoi(mang)) {
                 lanThu = 0;
                 GiaoThuc kenh = new GiaoThuc(socket);
                 GiaoThuc.inDiaChi(socket);
@@ -76,8 +96,8 @@ public class ConsumerClient {
                 return;
             } catch (IOException e) {
                 lanThu++;
-                System.out.println("[Consumer " + ten + "] MẤT KẾT NỐI tới " + ipServer + ":"
-                        + CauHinh.CONG_TCP + " – " + moTaLoi(e));
+                System.out.println("[Consumer " + ten + "] MẤT KẾT NỐI tới " + mang.mayChu() + ":"
+                        + mang.cong() + " – " + moTaLoi(e));
                 if (lanThu > CauHinh.SO_LAN_KET_NOI_LAI) {
                     System.out.println("[Consumer " + ten + "] Đã thử kết nối lại "
                             + CauHinh.SO_LAN_KET_NOI_LAI + " lần nhưng không được."
@@ -98,11 +118,11 @@ public class ConsumerClient {
         }
     }
 
-    /** Mở kết nối TCP có timeout. */
-    private static Socket ketNoi(String ipServer) throws IOException {
+    /** Mở kết nối TCP có timeout, dùng địa chỉ và cổng từ cấu hình client. */
+    private static Socket ketNoi(CauHinhMang mang) throws IOException {
         Socket socket = new Socket();
         try {
-            socket.connect(new InetSocketAddress(ipServer, CauHinh.CONG_TCP),
+            socket.connect(new InetSocketAddress(mang.mayChu(), mang.cong()),
                     CauHinh.THOI_GIAN_KET_NOI_MS);
             socket.setTcpNoDelay(true);
             socket.setSoTimeout(CauHinh.THOI_GIAN_CHO_CHAO_MS);

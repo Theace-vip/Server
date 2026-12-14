@@ -23,8 +23,12 @@ Lịch sử commit trên nhánh `main` giữ nguyên tác giả của từng ng�
 ## 1. Mở project trong NetBeans
 
 1. NetBeans > **File > Open Project**.
-2. Chọn thư mục `NHOM05_BT01` (thư mục có `build.xml` và `nbproject`).
+2. Chọn thư mục project (thư mục có `build.xml` và `nbproject/project.xml`).
+   Trong máy này là `D:\BAITAP\Server`.
 3. Bấm **Open Project**.
+
+Nếu nút **Open Project** bị mờ và ô **Project Name** trống: đang chọn sai thư mục,
+hoặc thư mục thiếu `nbproject/project.xml`. Phải chọn đúng thư mục có tệp đó.
 
 Nếu NetBeans báo thiếu `nbproject/build-impl.xml`: đóng project rồi mở lại, NetBeans tự tạo lại file này.
 Project dùng `build.xml` riêng nên vẫn build và chạy bình thường.
@@ -33,7 +37,8 @@ Project dùng `build.xml` riêng nên vẫn build và chạy bình thường.
 
 | Lớp | Việc nó làm |
 |---|---|
-| `CauHinh` | Tham số nhóm: cổng, N, dòng chào |
+| `CauHinh` | Tham số nhóm: cổng, N, dòng chào, `SAFE_MODE` |
+| `CauHinhMang` | Client nhận địa chỉ server và cổng từ dòng lệnh, tệp cấu hình hoặc tham số vị trí |
 | `Kho` | Kho đồng bộ: `synchronized` + `wait()`/`notifyAll()` |
 | `KhoArrayBlockingQueue` | Kho cùng chức năng, cài bằng `ArrayBlockingQueue` (nâng cao) |
 | `KhoKhongAnToan` | Kho cố ý sai, chỉ dùng cho bước demo 6 |
@@ -82,6 +87,39 @@ java -cp build/classes bt01.SoSanhKho
 ```
 
 Tham số thứ ba của Producer/Consumer là số lần gửi/lấy. Bỏ trống thì chạy mãi.
+
+### Cách D: tệp cấu hình hoặc tham số (R3)
+
+Client nhận địa chỉ server theo 2 cách chính. Thứ tự ưu tiên: dòng lệnh > tệp cấu hình > tham số vị trí.
+Khi đã có `--host` hoặc tệp cấu hình, tham số vị trí đầu tiên là tên client.
+
+```text
+# 1) Tham số dòng lệnh
+java -cp build/classes bt01.ProducerClient --host 192.168.1.20 --port 7005 P1
+java -cp build/classes bt01.ConsumerClient --host ten-may-chu --port 7005 C1
+java -cp build/classes bt01.MonitorClient --host 192.168.1.20 --udp 8005
+
+# 2) Tệp cấu hình: chỉ định bằng --config
+java -cp build/classes bt01.ProducerClient --config cau-hinh.properties P1
+java -cp build/classes bt01.ConsumerClient --config D:/cfg/may-c2.properties C1
+
+# 3) Tham số vị trí cũ
+java -cp build/classes bt01.ConsumerClient 192.168.1.20 C1
+```
+
+Nội dung tệp `cau-hinh.properties` (có sẵn trong project):
+
+```properties
+may.chu=127.0.0.1
+cong=7005
+```
+
+Máy client đổi `may.chu` thành IP (hoặc tên máy) của máy Server S. Tệp phải có khóa `may.chu`.
+Cổng UDP của Monitor đặt bằng `cong.udp` trong tệp hoặc `--udp` trên dòng lệnh.
+Tham số sai (cổng không phải số, thiếu giá trị, thiếu tệp) in thông báo lỗi và hướng dẫn.
+Gõ `--help` để xem hướng dẫn.
+
+Client in `Server đã phân giải: <ip>:<cổng> | máy này: <ip>:<cổng>` ngay sau khi kết nối.
 
 Trên Windows, nếu chữ tiếng Việt bị lỗi trong `cmd`, chạy `chcp 65001` trước.
 
@@ -159,6 +197,7 @@ mã bị lấy trùng, mã bị mất. Khi dừng, server đóng các kết nố
 java -cp build/classes bt01.KhoServer --unsafe
 ```
 
+Dòng khởi động in `SAFE_MODE : false (TẮT cơ chế đồng bộ – chỉ để minh họa lỗi)`.
 Cho tất cả client chạy cùng lúc. Báo cáo hiện `SAI`, có mã bị mất (và có thể có mã bị lấy trùng).
 Đây là chế độ cố ý sai để so sánh, không dùng khi demo đúng.
 
@@ -308,6 +347,8 @@ Cách này dùng được UDP nên Monitor chạy được từ xa.
 
 ## 10. Ghi chú kỹ thuật
 
+- `SAFE_MODE` là hằng trong `CauHinh` (mặc định `true`). Server đổi bằng tham số dòng lệnh:
+  `--unsafe` (hoặc `--safe=false`) tắt đồng bộ, `--safe` bật lại. Dòng khởi động in giá trị thật.
 - `Kho` kiểm tra điều kiện trong vòng `while`, không dùng `if`, vì sau khi được đánh thức
   tuyến khác có thể đã lấy hoặc thêm hàng trước.
 - `IKho.datHang(...)` và `IKho.layHang(...)` có tham số thời gian chờ. Truyền `0` là chờ mãi
