@@ -6,9 +6,13 @@ import java.io.InputStreamReader;
 import java.net.BindException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
+import java.util.Collections;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -170,8 +174,41 @@ public class KhoServer {
         }
         System.out.println("Chế độ đang chạy : " + cheDo);
         System.out.println("Lệnh trên server : stats | status | stop");
+        inDiaChiMang();
         System.out.println("==================================================");
         System.out.flush();
+    }
+
+    /**
+     * In địa chỉ IP của máy này để nhập vào client ở máy khác.
+     * Server lắng nghe trên mọi cổng mạng của máy, nên chỉ cần đúng IP và cổng.
+     */
+    private void inDiaChiMang() {
+        System.out.println("Địa chỉ cho client: " + CauHinh.CONG_TCP + " (TCP)"
+                + (guiUdp == null ? "" : ", " + CauHinh.CONG_UDP + " (UDP cho Monitor)"));
+        boolean timThay = false;
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()) {
+                    continue;
+                }
+                for (InetAddress diaChi : Collections.list(ni.getInetAddresses())) {
+                    if (!(diaChi instanceof Inet4Address)) {
+                        continue;
+                    }
+                    String loai = diaChi.isSiteLocalAddress() ? "mạng LAN" : "mạng ngoài";
+                    System.out.println("  " + diaChi.getHostAddress() + "  (" + loai
+                            + ", " + ni.getDisplayName() + ")");
+                    timThay = true;
+                }
+            }
+        } catch (SocketException e) {
+            NhatKy.ghi("Không đọc được danh sách địa chỉ mạng: " + e.getMessage());
+        }
+        if (!timThay) {
+            System.out.println("  (không tìm thấy địa chỉ IPv4 nào, dùng ipconfig để xem)");
+        }
+        System.out.println("Máy cùng mạng LAN: dùng IP ở trên. Máy khác mạng: xem mục 9 trong README.");
     }
 
     /** Gửi gói UDP "KHO k/N" mỗi giây tới từng Monitor đã đăng ký. */

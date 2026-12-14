@@ -220,7 +220,67 @@ Mọi mốc thời gian nằm trong `CauHinh.java`.
 1. Chạy `java -cp build/classes bt01.ProducerClient 192.0.2.1 P9 1`.
 2. Sau 5 giây, client in `hết thời gian chờ kết nối/phản hồi` rồi thử lại 5 lần.
 
-## 9. Ghi chú kỹ thuật
+## 9. Chạy trên nhiều máy và khác mạng
+
+Trong code không có gì chặn máy khác mạng:
+
+- Server mở `ServerSocket(7005)` trên mọi cổng mạng của máy, không chỉ `127.0.0.1`.
+- Client nhận địa chỉ IP hoặc tên miền ở tham số đầu tiên.
+- Khi khởi động, server in danh sách IPv4 của máy, ghi rõ mạng LAN hay mạng ngoài.
+
+Muốn máy khác kết nối được thì mạng phải cho phép. Làm theo thứ tự sau.
+
+### 9.1. Máy cùng mạng LAN
+
+1. Trên máy server, mở Windows Firewall cho hai cổng (cần quyền admin):
+
+```text
+netsh advfirewall firewall add rule name="BT01 TCP 7005" dir=in action=allow protocol=TCP localport=7005
+netsh advfirewall firewall add rule name="BT01 UDP 8005" dir=in action=allow protocol=UDP localport=8005
+```
+
+2. Trên máy client, kiểm tra cổng trước khi chạy:
+
+```text
+powershell Test-NetConnection <ip-server> -Port 7005
+```
+
+3. Dùng đúng IP mà server in ra (ví dụ `192.168.1.20`), không dùng `127.0.0.1`,
+   trừ khi client chạy cùng máy với server.
+
+### 9.2. Máy khác mạng (qua Internet)
+
+Máy trong nhà hoặc trong trường thường nằm sau NAT, nên IP LAN không dùng được từ ngoài.
+Chọn một trong hai cách:
+
+**Cách A – IP công khai và mở cổng trên router.** Trên router, chuyển tiếp cổng TCP 7005
+(và UDP 8005 nếu demo Monitor) về IP LAN của máy server. Lấy IP công khai bằng cách
+mở trang kiểm tra IP trên máy server. Client nhập IP công khai đó.
+
+**Cách B – Đường hầm khi không mở được cổng.** Dùng một máy có IP công khai (VPS) và
+chạy trên máy server:
+
+```text
+ssh -R 7005:localhost:7005 <tài-khoản>@<ip-vps>
+```
+
+Sau đó client nối tới IP của VPS, cổng 7005. Cách này chỉ chuyển TCP, nên Monitor UDP
+vẫn chỉ chạy trong LAN.
+
+**Cách C – Mạng riêng ảo (VPN).** Cài cùng một VPN vào cả hai máy, ví dụ Tailscale
+hoặc ZeroTier. Hai máy thấy nhau như cùng một mạng, không cần mở cổng. Server in IP của
+VPN ở dòng ghi `mạng ngoài` (Tailscale thường là `100.x.x.x`). Client dùng IP đó.
+Cách này dùng được UDP nên Monitor chạy được từ xa.
+
+### 9.3. Lưu ý
+
+- Đổi mạng (wifi khác, 4G) thì IP của máy thay đổi, phải xem lại IP.
+- Nhiều mạng công cộng chặn cổng lạ; khi đó dùng cách B.
+- Monitor dùng UDP, một số mạng chặn UDP: chạy Monitor trên máy cùng LAN với server.
+- Lỗi `không kết nối được (server chưa chạy hoặc chặn cổng?)` là lỗi mạng, không phải
+  lỗi code: kiểm tra firewall, IP và cổng đã mở chưa.
+
+## 10. Ghi chú kỹ thuật
 
 - `Kho` kiểm tra điều kiện trong vòng `while`, không dùng `if`, vì sau khi được đánh thức
   tuyến khác có thể đã lấy hoặc thêm hàng trước.
