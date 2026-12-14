@@ -1,7 +1,5 @@
 package bt01;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
@@ -46,20 +44,23 @@ public class ConsumerClient {
                     + CauHinh.THOI_GIAN_KET_NOI_MS / 1000 + " giây)");
             try (Socket socket = ketNoi(ipServer)) {
                 lanThu = 0;
-                DataInputStream vao = new DataInputStream(socket.getInputStream());
-                DataOutputStream ra = new DataOutputStream(socket.getOutputStream());
+                GiaoThuc kenh = new GiaoThuc(socket);
+                GiaoThuc.inDiaChi(socket);
 
-                System.out.println("[Consumer " + ten + "] Dòng chào: " + vao.readUTF());
+                System.out.println("[Consumer " + ten + "] Dòng chào: " + kenh.nhan());
                 // Sau dòng chào: kho có thể trống nên chờ hàng không giới hạn thời gian
                 socket.setSoTimeout(0);
 
                 while (soLan == 0 || soLanNhan < soLan) {
-                    ra.writeUTF("GET");
-                    ra.flush();
+                    kenh.gui("GET");
 
                     String phanHoi;
                     try {
-                        phanHoi = vao.readUTF();
+                        phanHoi = kenh.nhan();
+                        if (phanHoi.startsWith("ERR ")) {
+                            System.out.println(phanHoi);
+                            return;
+                        }
                     } catch (IOException e) {
                         System.out.println("[Consumer " + ten
                                 + "] Đã gửi GET nhưng chưa nhận hàng.");
@@ -69,9 +70,8 @@ public class ConsumerClient {
                     System.out.println("[Consumer " + ten + "] Nhận: " + phanHoi);
                 }
 
-                ra.writeUTF("QUIT");
-                ra.flush();
-                System.out.println("[Consumer " + ten + "] Nhận: " + vao.readUTF());
+                kenh.gui("QUIT");
+                System.out.println("[Consumer " + ten + "] Nhận: " + kenh.nhan());
                 System.out.println("[Consumer " + ten + "] Kết thúc, đã lấy " + soLanNhan + " mã hàng");
                 return;
             } catch (IOException e) {

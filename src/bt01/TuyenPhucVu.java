@@ -1,14 +1,12 @@
 package bt01;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
 import java.util.List;
 
 /**
  * Một tuyến phục vụ một client.
- * Đọc lệnh bằng DataInputStream.readUTF(), trả lời bằng DataOutputStream.writeUTF().
+ * Đọc và gửi từng dòng UTF-8.
  */
 public class TuyenPhucVu implements Runnable {
 
@@ -17,8 +15,7 @@ public class TuyenPhucVu implements Runnable {
     private final String tenTuyen;
     private final String ipClient;
 
-    private DataInputStream vao;
-    private DataOutputStream ra;
+    private GiaoThuc kenh;
     private KhoServer.MonitorDangKy dangKyMonitor;
 
     public TuyenPhucVu(KhoServer server, Socket socket, String tenTuyen, String ipClient) {
@@ -34,18 +31,16 @@ public class TuyenPhucVu implements Runnable {
             socket.setTcpNoDelay(true);
             // R6: không nhận lệnh trong 120 giây thì coi như client mất mạng
             socket.setSoTimeout(CauHinh.THOI_GIAN_CHO_LENH_MS);
-            vao = new DataInputStream(socket.getInputStream());
-            ra = new DataOutputStream(socket.getOutputStream());
-
-            // Dòng chào gửi cho client ngay khi kết nối
-            ra.writeUTF(CauHinh.DONG_CHAO);
-            ra.flush();
-            NhatKy.ghi(tenTuyen + " gửi dòng chào tới ip=" + ipClient);
+            NhatKy.batDau(socket);
+            NhatKy.ghi("Chấp nhận " + tenTuyen);
+            kenh = new GiaoThuc(socket);
+            gui(CauHinh.DONG_CHAO);
 
             while (!socket.isClosed()) {
                 String lenh;
                 try {
-                    lenh = vao.readUTF().trim();
+                    lenh = kenh.nhan().trim();
+                    NhatKy.ghi("Nhận: " + lenh);
                 } catch (java.net.SocketTimeoutException e) {
                     NhatKy.ghi(tenTuyen + " không nhận lệnh trong "
                             + CauHinh.THOI_GIAN_CHO_LENH_MS / 1000
@@ -54,10 +49,9 @@ public class TuyenPhucVu implements Runnable {
                     break;
                 }
                 if (lenh.isEmpty()) {
-                    gui("ERR lệnh rỗng");
+                    gui("ERR 400 lệnh rỗng");
                     continue;
                 }
-                NhatKy.ghi(tenTuyen + " nhận lệnh: " + lenh + " (ip=" + ipClient + ")");
                 if (!xuLy(lenh)) {
                     break;
                 }
@@ -74,20 +68,22 @@ public class TuyenPhucVu implements Runnable {
             server.xoaMonitor(dangKyMonitor);
             server.xoaKetNoi(socket);
             dong();
+            NhatKy.ghi("Đóng phiên " + tenTuyen);
             NhatKy.ghi(tenTuyen + " đã dọn xong, còn " + server.soKetNoi()
                     + " kết nối đang phục vụ");
+            NhatKy.ketThuc();
         }
     }
 
     /** Xử lý một lệnh. Trả về false khi kết thúc phiên. */
     private boolean xuLy(String lenh) throws IOException, InterruptedException {
         String[] phan = lenh.split("\\s+", 3);
-        String ten = phan[0].toUpperCase();
+        String ten = phan[0].toUpperCase(java.util.Locale.ROOT);
 
         switch (ten) {
             case "PUT": {
                 if (phan.length != 2) {
-                    gui("ERR PUT chỉ nhận đúng 1 mã hàng, ví dụ: PUT G05-P1-001");
+                    gui("ERR 400 PUT chỉ nhận đúng 1 mã hàng, ví dụ: PUT G05-P1-001");
                     return true;
                 }
                 String maHang = phan[1];
@@ -101,7 +97,7 @@ public class TuyenPhucVu implements Runnable {
             }
             case "GET": {
                 if (phan.length != 1) {
-                    gui("ERR GET không có tham số");
+                    gui("ERR 400 GET không có tham số");
                     return true;
                 }
                 String maHang = layHang();
@@ -122,36 +118,40 @@ public class TuyenPhucVu implements Runnable {
                 return true;
             }
             case "STATUS": {
-                if (phan.length > 1 && phan[1].equalsIgnoreCase("STATS")) {
-                    gui(server.thongKe().baoCao(server.kho()));
+                if (phan.length == 2 && phan[1].equalsIgnoreCase("STATS")) {
+                    gui("STATS " + server.thongKe().baoCao(server.kho()).trim()
+                            .replace(System.lineSeparator(), " | "));
                     NhatKy.ghi(tenTuyen + " xem thống kê (STATUS STATS) từ ip=" + ipClient);
-                } else {
+                } else if (phan.length == 1) {
                     List<String> ds = server.kho().danhSach();
-                    gui("KHO " + server.kho().soLuong() + "/" + server.kho().sucChua()
+                    gui("KHO " + ds.size() + "/" + server.kho().sucChua()
                             + " " + ds);
+                } else {
+                    gui("ERR 400 400 dùng: STATUS hoặc STATUS STATS");
                 }
                 return true;
             }
             case "MONITOR": {
                 if (phan.length != 2) {
-                    gui("ERR dùng: MONITOR <cổng UDP>");
+                    gui("ERR 400 dùng: MONITOR <cổng UDP>");
                     return true;
                 }
                 int congUdp;
                 try {
                     congUdp = Integer.parseInt(phan[1]);
                 } catch (NumberFormatException e) {
-                    gui("ERR cổng UDP không hợp lệ");
+                    gui("ERR 422 cổng UDP không hợp lệ");
                     return true;
                 }
                 if (congUdp < 1 || congUdp > 65535) {
-                    gui("ERR cổng UDP phải trong khoảng 1–65535");
+                    gui("ERR 422 cổng UDP phải trong khoảng 1–65535");
                     return true;
                 }
                 if (!server.coCuaUdp()) {
-                    gui("ERR server không mở được cổng UDP " + CauHinh.CONG_UDP);
+                    gui("ERR 503 server không mở được cổng UDP " + CauHinh.CONG_UDP);
                     return true;
                 }
+                server.xoaMonitor(dangKyMonitor);
                 dangKyMonitor = server.dangKyMonitor(ipClient, congUdp);
                 // Monitor chỉ nhận UDP, không gửi lệnh nên không áp dụng thời gian chờ lệnh
                 socket.setSoTimeout(0);
@@ -160,11 +160,15 @@ public class TuyenPhucVu implements Runnable {
                 return true;
             }
             case "QUIT":
+                if (phan.length != 1) {
+                    gui("ERR 400 400 QUIT không có tham số");
+                    return true;
+                }
                 gui("BYE");
                 NhatKy.ghi(tenTuyen + " kết thúc phiên (ip=" + ipClient + ")");
                 return false;
             default:
-                gui("ERR lệnh không hợp lệ: " + lenh);
+                gui("ERR 404 lệnh không hợp lệ: " + lenh);
                 return true;
         }
     }
@@ -205,7 +209,7 @@ public class TuyenPhucVu implements Runnable {
     }
 
     /**
-     * Kiểm tra nhanh kết nối còn sống không: đọc 1 byte với thời gian chờ 1 ms.
+     * Kiểm tra nhanh kết nối còn sống không: đọc 1 ký tự với thời gian chờ 1 ms.
      * - Hết giờ: client không gửi gì (đúng, vì client đang chờ phản hồi) → còn sống.
      * - Đọc được -1 hoặc lỗi: client đã đóng kết nối → đã mất mạng.
      */
@@ -214,7 +218,7 @@ public class TuyenPhucVu implements Runnable {
             socket.setSoTimeout(1);
             int b;
             try {
-                b = vao.read();
+                b = kenh.docKyTu();
             } finally {
                 socket.setSoTimeout(CauHinh.THOI_GIAN_CHO_LENH_MS);
             }
@@ -233,8 +237,8 @@ public class TuyenPhucVu implements Runnable {
     }
 
     private void gui(String thongDiep) throws IOException {
-        ra.writeUTF(thongDiep);
-        ra.flush();
+        kenh.gui(thongDiep);
+        NhatKy.ghi("Gửi: " + thongDiep);
     }
 
     private void dong() {

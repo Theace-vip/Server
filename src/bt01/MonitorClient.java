@@ -1,7 +1,5 @@
 package bt01;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.DatagramPacket;
@@ -51,17 +49,16 @@ public class MonitorClient {
             // R6: nhận UDP bằng setSoTimeout, mỗi lần chờ tối đa 500 ms rồi kiểm tra mất tín hiệu
             udp.setSoTimeout(CauHinh.THOI_GIAN_CHO_UDP_MS);
 
-            DataInputStream vao = new DataInputStream(tcp.getInputStream());
-            DataOutputStream ra = new DataOutputStream(tcp.getOutputStream());
+            GiaoThuc kenh = new GiaoThuc(tcp);
+            GiaoThuc.inDiaChi(tcp);
 
-            System.out.println("[Monitor] Dòng chào: " + vao.readUTF());
+            System.out.println("[Monitor] Dòng chào: " + kenh.nhan());
             tcp.setSoTimeout(0);
             System.out.println("[Monitor] Lắng nghe UDP trên cổng " + congUdp);
 
             // Đăng ký: server lấy IP từ kết nối TCP này, cổng UDP do Monitor khai báo
-            ra.writeUTF("MONITOR " + congUdp);
-            ra.flush();
-            String phanHoi = vao.readUTF();
+            kenh.gui("MONITOR " + congUdp);
+            String phanHoi = kenh.nhan();
             System.out.println("[Monitor] Đăng ký: " + phanHoi);
             if (phanHoi.startsWith("ERR")) {
                 System.out.println("[Monitor] Server từ chối đăng ký, dừng Monitor.");

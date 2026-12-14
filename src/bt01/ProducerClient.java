@@ -1,7 +1,5 @@
 package bt01;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
@@ -50,10 +48,10 @@ public class ProducerClient {
                     + CauHinh.THOI_GIAN_KET_NOI_MS / 1000 + " giây)");
             try (Socket socket = ketNoi(ipServer)) {
                 lanThu = 0;
-                DataInputStream vao = new DataInputStream(socket.getInputStream());
-                DataOutputStream ra = new DataOutputStream(socket.getOutputStream());
+                GiaoThuc kenh = new GiaoThuc(socket);
+                GiaoThuc.inDiaChi(socket);
 
-                System.out.println("[Producer " + ten + "] Dòng chào: " + vao.readUTF());
+                System.out.println("[Producer " + ten + "] Dòng chào: " + kenh.nhan());
                 // Sau dòng chào: kho có thể đầy nên chờ phản hồi không giới hạn thời gian
                 socket.setSoTimeout(0);
 
@@ -65,12 +63,15 @@ public class ProducerClient {
                     soThuTu++;
                     String maHang = CauHinh.TIEN_TO_MA_HANG + "-" + ten + "-"
                             + String.format("%03d", soThuTu);
-                    ra.writeUTF("PUT " + maHang);
-                    ra.flush();
+                    kenh.gui("PUT " + maHang);
 
                     String phanHoi;
                     try {
-                        phanHoi = vao.readUTF();
+                        phanHoi = kenh.nhan();
+                        if (phanHoi.startsWith("ERR ")) {
+                            System.out.println(phanHoi);
+                            return;
+                        }
                     } catch (IOException e) {
                         System.out.println("[Producer " + ten + "] Đã gửi PUT " + maHang
                                 + " nhưng chưa nhận phản hồi (mã có thể đã vào kho).");
@@ -80,9 +81,8 @@ public class ProducerClient {
                             + " → nhận: " + phanHoi);
                 }
 
-                ra.writeUTF("QUIT");
-                ra.flush();
-                System.out.println("[Producer " + ten + "] Nhận: " + vao.readUTF());
+                kenh.gui("QUIT");
+                System.out.println("[Producer " + ten + "] Nhận: " + kenh.nhan());
                 System.out.println("[Producer " + ten + "] Kết thúc, đã gửi " + soThuTu + " mã hàng");
                 return;
             } catch (IOException e) {

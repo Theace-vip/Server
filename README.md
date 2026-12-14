@@ -76,22 +76,39 @@ Tham số thứ ba của Producer/Consumer là số lần gửi/lấy. Bỏ tr�
 
 Trên Windows, nếu chữ tiếng Việt bị lỗi trong `cmd`, chạy `chcp 65001` trước.
 
-## 4. Giao thức
+## 4. Nhật ký (R4) và giao thức (R5)
 
-Mỗi lệnh và phản hồi là một chuỗi `writeUTF()`/`readUTF()`.
+Server ghi ra console ngày giờ đến mili giây, tên luồng thực tế, IP, tên máy
+và cổng TCP nguồn của client cho từng phiên. Nếu DNS không phân giải ngược được,
+`getHostName()` có thể trả lại IP. Log gửi UDP ghi thêm cổng UDP đích.
+Mỗi client in IP cục bộ của socket và IP server đã phân giải khi kết nối.
+Khi demo, lưu log có ít nhất hai IP client khác nhau thuộc mạng khác S
+(hoặc IP VPN). Hai cổng khác nhau trên cùng IP chưa đủ.
+
+TCP 7005 dùng UTF-8 chuẩn. Mỗi lệnh và phản hồi kết thúc bằng LF (0x0A).
+Bên nhận cũng đọc được CRLF. Biên dịch lại cả server và client trước khi chạy.
+Tên lệnh không phân biệt hoa thường. Mã hàng là một từ, không có khoảng trắng.
+Client chờ phản hồi trước khi gửi lệnh tiếp theo. PUT chờ khi kho đầy, GET chờ khi kho rỗng. QUIT hợp lệ đóng phiên sau BYE.
+UDP gửi một chuỗi UTF-8 `KHO <k>/<N>` mỗi gói, không thêm LF.
 
 | Lệnh | Phản hồi |
 |---|---|
 | `PUT <mã>` | `OK PUT <mã> kho=<k>/<N>` |
 | `GET` | `OK GET <mã> kho=<k>/<N>` |
 | `STATUS` | `KHO <k>/<N> [danh sách mã]` |
-| `STATUS STATS` | Báo cáo thống kê đầy đủ |
+| `STATUS STATS` | `STATS <báo cáo>` trên một dòng, các mục cách nhau bằng dấu gạch đứng |
 | `MONITOR <cổng UDP>` | `OK MONITOR <ip>:<cổng>` |
 | `QUIT` | `BYE` |
 
 Khi kết nối, server gửi ngay dòng chào `[G05] KhoHang Producer-Consumer`.
-Lệnh sai (rỗng, thiếu mã hàng, thừa tham số, cổng UDP sai) được trả `ERR ...`
-và phiên vẫn tiếp tục.
+Lỗi có dạng `ERR <mã> <mô tả>`. Client có thể gửi tiếp lệnh trong cùng phiên.
+
+| Mã | Ý nghĩa | Ví dụ |
+|---|---|---|
+| 400 | Lệnh rỗng hoặc sai tham số | `GET x`, `STATUS sai`, `QUIT x` |
+| 404 | Không có lệnh này | `ABC` |
+| 422 | Cổng UDP không phải số nguyên từ 1 đến 65535 | `MONITOR 0` |
+| 503 | Server không mở được UDP | Đăng ký khi UDP 8005 bị chiếm |
 
 ## 5. Kịch bản demo
 

@@ -36,6 +36,7 @@ public class KhoServer {
 
         private final String ip;
         private final int congUdp;
+        private final String phien = NhatKy.thongTin();
 
         MonitorDangKy(String ip, int congUdp) {
             this.ip = ip;
@@ -147,7 +148,6 @@ public class KhoServer {
                 danhSachKetNoi.add(socket);
                 String ip = socket.getInetAddress().getHostAddress();
                 String tenTuyen = "Tuyen-" + String.format("%02d", demTuyen.incrementAndGet());
-                NhatKy.ghi("Chấp nhận " + tenTuyen + " từ ip=" + ip + ":" + socket.getPort());
                 pool.execute(new TuyenPhucVu(this, socket, tenTuyen, ip));
             }
         } catch (IOException e) {
@@ -223,8 +223,9 @@ public class KhoServer {
                 DatagramPacket goi = new DatagramPacket(duLieu, duLieu.length,
                         InetAddress.getByName(m.ip()), m.congUdp());
                 guiUdp.send(goi);
+                NhatKy.ghi(m.phien + " | Gửi UDP " + m.congUdp() + ": " + noiDung);
             } catch (IOException e) {
-                NhatKy.ghi("Gửi UDP tới " + m + " thất bại: " + e.getMessage());
+                NhatKy.ghi(m.phien + " | Gửi UDP tới " + m + " thất bại: " + e.getMessage());
             }
         }
     }
@@ -307,7 +308,7 @@ public class KhoServer {
         } catch (IOException ignored) {
             // bỏ qua
         }
-        // Đóng mọi kết nối client để tuyến đang đọc readUTF được giải phóng
+        // Đóng mọi kết nối client để tuyến đang đọc lệnh được giải phóng
         for (Socket s : danhSachKetNoi) {
             try {
                 s.close();
