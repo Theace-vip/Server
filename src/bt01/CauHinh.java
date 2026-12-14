@@ -36,6 +36,27 @@ public final class CauHinh {
     /** Monitor báo "mất tín hiệu" nếu quá 3000 ms không nhận gói UDP. */
     public static final int MUC_MAT_TIN_HIEU_MS = 3000;
 
+    /** Monitor chờ mỗi gói UDP tối đa 500 ms (setSoTimeout) rồi kiểm tra mất tín hiệu. */
+    public static final int THOI_GIAN_CHO_UDP_MS = 500;
+
+    /** Client chờ tối đa 5 giây để mở kết nối TCP tới server (R6). */
+    public static final int THOI_GIAN_KET_NOI_MS = 5000;
+
+    /** Client chờ tối đa 5 giây để nhận dòng chào sau khi kết nối. */
+    public static final int THOI_GIAN_CHO_CHAO_MS = 5000;
+
+    /** Server đóng phiên nếu client không gửi lệnh trong 120 giây (R6). */
+    public static final int THOI_GIAN_CHO_LENH_MS = 120_000;
+
+    /** Khi đang chờ kho, tuyến kiểm tra client còn sống mỗi 3 giây (R6). */
+    public static final int THOI_GIAN_KIEM_TRA_KET_NOI_MS = 3000;
+
+    /** Số lần client thử kết nối lại sau khi mất kết nối (R6). */
+    public static final int SO_LAN_KET_NOI_LAI = 5;
+
+    /** Client nghỉ 2 giây giữa hai lần kết nối lại (R6). */
+    public static final int NGHI_KET_NOI_LAI_MS = 2000;
+
     private CauHinh() {
     }
 

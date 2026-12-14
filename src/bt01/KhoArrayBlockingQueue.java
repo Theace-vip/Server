@@ -21,10 +21,19 @@ public class KhoArrayBlockingQueue implements IKho {
     }
 
     @Override
-    public void datHang(String maHang, String tenTuyen, String ipClient) throws InterruptedException {
+    public boolean datHang(String maHang, String tenTuyen, String ipClient, int choToiDaMs)
+            throws InterruptedException {
+        long hetHan = choToiDaMs <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() + choToiDaMs;
         boolean daBao = false;
         // offer có hạn thời gian để biết "có phải chờ" mà vẫn ghi được log
-        while (!hang.offer(maHang, 200, TimeUnit.MILLISECONDS)) {
+        while (true) {
+            long conLai = hetHan - System.currentTimeMillis();
+            if (conLai <= 0) {
+                return false; // kho vẫn đầy sau thời gian chờ
+            }
+            if (hang.offer(maHang, Math.min(conLai, 200), TimeUnit.MILLISECONDS)) {
+                return true;
+            }
             if (!daBao) {
                 NhatKy.ghi(tenTuyen + " chờ – kho đầy (" + hang.size() + "/" + sucChua
                         + ") ip=" + ipClient);
@@ -34,16 +43,24 @@ public class KhoArrayBlockingQueue implements IKho {
     }
 
     @Override
-    public String layHang(String tenTuyen, String ipClient) throws InterruptedException {
+    public String layHang(String tenTuyen, String ipClient, int choToiDaMs)
+            throws InterruptedException {
+        long hetHan = choToiDaMs <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() + choToiDaMs;
         boolean daBao = false;
-        String maHang;
-        while ((maHang = hang.poll(200, TimeUnit.MILLISECONDS)) == null) {
+        while (true) {
+            long conLai = hetHan - System.currentTimeMillis();
+            if (conLai <= 0) {
+                return null; // kho vẫn trống sau thời gian chờ
+            }
+            String maHang = hang.poll(Math.min(conLai, 200), TimeUnit.MILLISECONDS);
+            if (maHang != null) {
+                return maHang;
+            }
             if (!daBao) {
                 NhatKy.ghi(tenTuyen + " chờ – kho trống (0/" + sucChua + ") ip=" + ipClient);
                 daBao = true;
             }
         }
-        return maHang;
     }
 
     @Override

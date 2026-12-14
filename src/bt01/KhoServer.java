@@ -137,6 +137,9 @@ public class KhoServer {
         try {
             while (dangChay) {
                 Socket socket = serverSocket.accept();
+                // R6: giữ kết nối để phát hiện client mất mạng đột ngột
+                socket.setKeepAlive(true);
+                socket.setTcpNoDelay(true);
                 danhSachKetNoi.add(socket);
                 String ip = socket.getInetAddress().getHostAddress();
                 String tenTuyen = "Tuyen-" + String.format("%02d", demTuyen.incrementAndGet());
@@ -204,9 +207,14 @@ public class KhoServer {
         }
     }
 
-    /** Ghi nhận kết nối mới để đóng khi server dừng. */
+    /** Xóa kết nối đã đóng khỏi danh sách dùng chung (R6). */
     public void xoaKetNoi(Socket socket) {
         danhSachKetNoi.remove(socket);
+    }
+
+    /** Số kết nối client đang mở, dùng cho log khi một client mất mạng. */
+    public int soKetNoi() {
+        return danhSachKetNoi.size();
     }
 
     public boolean coCuaUdp() {

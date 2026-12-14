@@ -160,10 +160,74 @@ Chương trình chạy 2 Producer và 2 Consumer trên từng kiểu kho, in k�
 mã nguồn của hai lớp. `ArrayBlockingQueue` ngắn hơn vì không phải tự viết
 `synchronized`, `wait()`, `notifyAll()`.
 
-## 8. Ghi chú kỹ thuật
+## 8. R6 – Xử lý lỗi mạng
+
+Mọi mốc thời gian nằm trong `CauHinh.java`.
+
+| Việc | Giá trị | Hằng số |
+|---|---|---|
+| Client chờ mở kết nối TCP | 5 giây | `THOI_GIAN_KET_NOI_MS` |
+| Client chờ dòng chào | 5 giây | `THOI_GIAN_CHO_CHAO_MS` |
+| Server đóng phiên không gửi lệnh | 120 giây | `THOI_GIAN_CHO_LENH_MS` |
+| Số lần client tự kết nối lại | 5 lần | `SO_LAN_KET_NOI_LAI` |
+| Nghỉ giữa hai lần kết nối lại | 2 giây | `NGHI_KET_NOI_LAI_MS` |
+| Tuyến kiểm tra client khi đang chờ kho | 3 giây một lần | `THOI_GIAN_KIEM_TRA_KET_NOI_MS` |
+| Monitor chờ mỗi gói UDP (`setSoTimeout`) | 500 ms | `THOI_GIAN_CHO_UDP_MS` |
+
+### 8.1. Phía client
+
+- Kết nối bằng `connect(địa chỉ, 5000)`, không dùng `new Socket(ip, cổng)` vì hàm này chờ vô hạn.
+- Mất kết nối: in `MẤT KẾT NỐI tới <ip>:7005 – <lý do>` rồi tự kết nối lại.
+  Lý do được viết rõ: `hết thời gian chờ kết nối/phản hồi`, `không kết nối được
+  (server chưa chạy hoặc chặn cổng?)`, hoặc thông báo của Java.
+- Sau khi kết nối lại, Producer gửi tiếp với số thứ tự mới nên không trùng mã đã gửi.
+- Sau 5 lần không được, client in tổng số hàng đã gửi/lấy rồi dừng.
+- `getSoTimeout()` không đặt cho lúc chờ phản hồi PUT/GET, vì kho có thể đầy hoặc
+  trống rất lâu; khoảng chờ đó do server điều khiển.
+- Monitor cũng kết nối có timeout và nhận UDP bằng `setSoTimeout(500)`.
+
+### 8.2. Phía server
+
+- Bật keep-alive cho mỗi socket nhận được.
+- Mỗi client một tuyến riêng, nên một client mất mạng không làm dừng tuyến khác.
+- Không nhận lệnh trong 120 giây: tuyến đóng socket và xóa kết nối khỏi danh sách dùng chung.
+- Khi đang chờ kho (kho đầy hoặc kho trống), tuyến chờ từng khoảng 3 giây rồi thử đọc 1 byte
+  với thời gian chờ 1 ms:
+  - hết giờ, không có dữ liệu: client còn sống, chờ tiếp;
+  - đọc được `-1` hoặc lỗi: client đã mất mạng, tuyến đóng socket, xóa kết nối và không
+    giữ hàng. Với PUT thì mã chưa được tính; với GET thì hàng chưa bị lấy ra.
+- Kết nối của Monitor được bỏ thời gian chờ lệnh, vì Monitor im lặng là bình thường.
+
+### 8.3. Cách thử
+
+**Thử 1 – client mất mạng khi đang chờ hàng.**
+
+1. Chạy server, chạy 2 Consumer, chưa chạy Producer.
+2. Tắt đột ngột một Consumer (đóng cửa sổ hoặc `taskkill /F /PID <pid>`).
+3. Sau khoảng 3 giây, log server có:
+   `Tuyen-xx client mất mạng khi đang chờ hàng (ip=...) – đóng socket, xóa khỏi danh sách kết nối`
+   và `đã dọn xong, còn 1 kết nối đang phục vụ`.
+4. Chạy Producer: Consumer còn lại vẫn nhận đủ hàng.
+
+**Thử 2 – client tự kết nối lại.**
+
+1. Chạy Consumer trước, khi server chưa chạy. Client in `MẤT KẾT NỐI ... không kết nối được`
+   và `Kết nối lại lần 1/5`.
+2. Trong 10 giây, chạy server. Client nhận dòng chào và tiếp tục làm việc.
+
+**Thử 3 – kết nối có timeout.**
+
+1. Chạy `java -cp build/classes bt01.ProducerClient 192.0.2.1 P9 1`.
+2. Sau 5 giây, client in `hết thời gian chờ kết nối/phản hồi` rồi thử lại 5 lần.
+
+## 9. Ghi chú kỹ thuật
 
 - `Kho` kiểm tra điều kiện trong vòng `while`, không dùng `if`, vì sau khi được đánh thức
   tuyến khác có thể đã lấy hoặc thêm hàng trước.
+- `IKho.datHang(...)` và `IKho.layHang(...)` có tham số thời gian chờ. Truyền `0` là chờ mãi
+  (dùng cho `SoSanhKho`); server truyền 3000 ms để còn kiểm tra client.
+- Khi kho trống, log `chờ – kho trống` lặp lại khoảng 3 giây một lần, vì mỗi lần là một
+  lượt chờ mới có kiểm tra kết nối.
 - Dùng `notifyAll()` vì kho có cả Producer và Consumer cùng chờ. `notify()` chỉ đánh thức
   một tuyến, có thể đánh thức nhầm loại tuyến và làm cả hai bên cùng chờ.
 - Consumer ngắt kết nối khi tuyến đang chờ hàng: tuyến vẫn nhận hàng khi có hàng vào kho,

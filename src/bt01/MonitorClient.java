@@ -47,14 +47,15 @@ public class MonitorClient {
     }
 
     private static void chay(DatagramSocket udp, String ipServer, int congUdp) throws IOException {
-        try (Socket tcp = new Socket(ipServer, CauHinh.CONG_TCP)) {
-            udp.setSoTimeout(500);
-            tcp.setTcpNoDelay(true);
+        try (Socket tcp = ketNoi(ipServer)) {
+            // R6: nhận UDP bằng setSoTimeout, mỗi lần chờ tối đa 500 ms rồi kiểm tra mất tín hiệu
+            udp.setSoTimeout(CauHinh.THOI_GIAN_CHO_UDP_MS);
 
             DataInputStream vao = new DataInputStream(tcp.getInputStream());
             DataOutputStream ra = new DataOutputStream(tcp.getOutputStream());
 
             System.out.println("[Monitor] Dòng chào: " + vao.readUTF());
+            tcp.setSoTimeout(0);
             System.out.println("[Monitor] Lắng nghe UDP trên cổng " + congUdp);
 
             // Đăng ký: server lấy IP từ kết nối TCP này, cổng UDP do Monitor khai báo
@@ -112,8 +113,26 @@ public class MonitorClient {
             }
         } catch (IOException e) {
             // Không kết nối được TCP tới server
-            System.out.println("[Monitor] Không kết nối được tới server " + ipServer + ":"
-                    + CauHinh.CONG_TCP + " (" + e.getMessage() + ")");
+            String lyDo = e instanceof SocketTimeoutException
+                    ? "hết thời gian chờ kết nối (" + CauHinh.THOI_GIAN_KET_NOI_MS / 1000 + " giây)"
+                    : e.getMessage();
+            System.out.println("[Monitor] MẤT KẾT NỐI – không kết nối được tới server " + ipServer + ":"
+                    + CauHinh.CONG_TCP + " (" + lyDo + ")");
+        }
+    }
+
+    /** Mở kết nối TCP có timeout (R6). */
+    private static Socket ketNoi(String ipServer) throws IOException {
+        Socket socket = new Socket();
+        try {
+            socket.connect(new java.net.InetSocketAddress(ipServer, CauHinh.CONG_TCP),
+                    CauHinh.THOI_GIAN_KET_NOI_MS);
+            socket.setTcpNoDelay(true);
+            socket.setSoTimeout(CauHinh.THOI_GIAN_CHO_CHAO_MS);
+            return socket;
+        } catch (IOException e) {
+            socket.close();
+            throw e;
         }
     }
 

@@ -24,24 +24,46 @@ public class Kho implements IKho {
     }
 
     @Override
-    public synchronized void datHang(String maHang, String tenTuyen, String ipClient)
-            throws InterruptedException {
+    public synchronized boolean datHang(String maHang, String tenTuyen, String ipClient,
+            int choToiDaMs) throws InterruptedException {
+        long hetHan = choToiDaMs <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() + choToiDaMs;
+        boolean daBao = false;
         while (hang.size() >= sucChua) {
-            soLanChoDay++;
-            NhatKy.ghi(tenTuyen + " chờ – kho đầy (" + hang.size() + "/" + sucChua
-                    + ") ip=" + ipClient);
-            wait(); // phải kiểm tra lại điều kiện sau khi được đánh thức
+            long conLai = hetHan - System.currentTimeMillis();
+            if (conLai <= 0) {
+                notifyAll();
+                return false; // kho vẫn đầy sau thời gian chờ
+            }
+            if (!daBao) {
+                soLanChoDay++;
+                NhatKy.ghi(tenTuyen + " chờ – kho đầy (" + hang.size() + "/" + sucChua
+                        + ") ip=" + ipClient);
+                daBao = true;
+            }
+            wait(conLai); // phải kiểm tra lại điều kiện sau khi được đánh thức
         }
         hang.addLast(maHang);
         notifyAll(); // đánh thức cả Producer đang chờ chỗ và Consumer đang chờ hàng
+        return true;
     }
 
     @Override
-    public synchronized String layHang(String tenTuyen, String ipClient) throws InterruptedException {
+    public synchronized String layHang(String tenTuyen, String ipClient, int choToiDaMs)
+            throws InterruptedException {
+        long hetHan = choToiDaMs <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() + choToiDaMs;
+        boolean daBao = false;
         while (hang.isEmpty()) {
-            soLanChoTrong++;
-            NhatKy.ghi(tenTuyen + " chờ – kho trống (0/" + sucChua + ") ip=" + ipClient);
-            wait();
+            long conLai = hetHan - System.currentTimeMillis();
+            if (conLai <= 0) {
+                notifyAll();
+                return null; // kho vẫn trống sau thời gian chờ
+            }
+            if (!daBao) {
+                soLanChoTrong++;
+                NhatKy.ghi(tenTuyen + " chờ – kho trống (0/" + sucChua + ") ip=" + ipClient);
+                daBao = true;
+            }
+            wait(conLai);
         }
         String maHang = hang.removeFirst();
         notifyAll();

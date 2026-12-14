@@ -22,18 +22,25 @@ public class KhoKhongAnToan implements IKho {
     }
 
     @Override
-    public void datHang(String maHang, String tenTuyen, String ipClient) throws InterruptedException {
+    public boolean datHang(String maHang, String tenTuyen, String ipClient, int choToiDaMs)
+            throws InterruptedException {
         // Không kiểm tra sức chứa: kho đầy thì ghi đè ô đầu, mã cũ bị MẤT
         if (hang.size() >= sucChua) {
             hang.set(0, maHang);
         } else {
             hang.add(maHang);
         }
+        return true;
     }
 
     @Override
-    public String layHang(String tenTuyen, String ipClient) throws InterruptedException {
+    public String layHang(String tenTuyen, String ipClient, int choToiDaMs)
+            throws InterruptedException {
+        long hetHan = choToiDaMs <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() + choToiDaMs;
         while (hang.isEmpty()) {
+            if (System.currentTimeMillis() >= hetHan) {
+                return null; // kho vẫn trống sau thời gian chờ
+            }
             Thread.sleep(5);
         }
         String maHang = hang.get(0);  // đọc trước
