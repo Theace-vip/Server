@@ -127,7 +127,7 @@ public class TuyenPhucVu implements Runnable {
                     gui("KHO " + ds.size() + "/" + server.kho().sucChua()
                             + " " + ds);
                 } else {
-                    gui("ERR 400 400 dùng: STATUS hoặc STATUS STATS");
+                    gui("ERR 400 dùng: STATUS hoặc STATUS STATS");
                 }
                 return true;
             }
@@ -161,7 +161,7 @@ public class TuyenPhucVu implements Runnable {
             }
             case "QUIT":
                 if (phan.length != 1) {
-                    gui("ERR 400 400 QUIT không có tham số");
+                    gui("ERR 400 QUIT không có tham số");
                     return true;
                 }
                 gui("BYE");
