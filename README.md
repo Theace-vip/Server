@@ -11,6 +11,15 @@ Máy chạy cần JDK 17 trở lên.
 | Cổng UDP | 8005 |
 | Sức chứa kho N | 3 ô |
 
+Thành viên và phần phụ trách:
+
+| Thành viên | GitHub | Phần phụ trách |
+|---|---|---|
+| Theace-vip | [Theace-vip](https://github.com/Theace-vip) | Khung project, kho, Producer/Consumer, Monitor, R6 (xử lý lỗi mạng) |
+| Mai Quốc Lợi | [MaiQuocLoi4788](https://github.com/MaiQuocLoi4788) | R4 (nhật ký phiên), R5 (giao thức UTF-8 từng dòng) |
+
+Lịch sử commit trên nhánh `main` giữ nguyên tác giả của từng người.
+
 ## 1. Mở project trong NetBeans
 
 1. NetBeans > **File > Open Project**.
