@@ -1,0 +1,7 @@
+# Build output
+/build/
+/dist/
+*.class
+
+# NetBeans user-specific settings
+/nbproject/private/

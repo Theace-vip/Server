@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Project NetBeans (Java Application, Ant) cho BT01 – nhom 05.
+    Mo bang: NetBeans > File > Open Project > chon thu muc NHOM05_BT01.
+    Build va chay bang Ant, hoac bam Run (F6) trong NetBeans.
+-->
+<project name="NHOM05_BT01" default="run" basedir=".">
+    <description>BT01 – Kho hang Producer-Consumer qua mang (nhom 05)</description>
+
+    <property file="nbproject/project.properties"/>
+
+    <property name="src.dir" value="src"/>
+    <property name="build.dir" value="build"/>
+    <property name="build.classes.dir" value="${build.dir}/classes"/>
+    <property name="dist.dir" value="dist"/>
+    <property name="dist.jar" value="${dist.dir}/NHOM05_BT01.jar"/>
+    <property name="main.class" value="bt01.KhoServer"/>
+    <property name="javac.source" value="17"/>
+    <property name="javac.target" value="17"/>
+    <property name="source.encoding" value="UTF-8"/>
+    <property name="application.args" value=""/>
+    <property name="server.args" value=""/>
+    <property name="producer.args" value="127.0.0.1 P1 5"/>
+    <property name="consumer.args" value="127.0.0.1 C1 5"/>
+    <property name="monitor.args" value="127.0.0.1 8005"/>
+
+    <target name="init">
+        <mkdir dir="${build.classes.dir}"/>
+    </target>
+
+    <target name="compile" depends="init" description="Bien dich toan bo ma nguon.">
+        <javac srcdir="${src.dir}"
+               destdir="${build.classes.dir}"
+               source="${javac.source}"
+               target="${javac.target}"
+               encoding="${source.encoding}"
+               includeantruntime="false"
+               debug="true">
+            <classpath path="${javac.classpath}"/>
+        </javac>
+    </target>
+
+    <target name="jar" depends="compile" description="Dong goi file jar.">
+        <mkdir dir="${dist.dir}"/>
+        <jar destfile="${dist.jar}" basedir="${build.classes.dir}">
+            <manifest>
+                <attribute name="Main-Class" value="${main.class}"/>
+            </manifest>
+        </jar>
+    </target>
+
+    <target name="run" depends="compile" description="Chay server (mac dinh, SAFE_MODE = true).">
+        <java classname="${main.class}" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dfile.encoding=UTF-8"/>
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <jvmarg value="-Dstderr.encoding=UTF-8"/>
+            <arg line="${application.args}"/>
+        </java>
+    </target>
+
+    <target name="run-unsafe" depends="compile"
+            description="Chay server voi SAFE_MODE = false (chi de minh hoa loi).">
+        <java classname="bt01.KhoServer" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <arg line="--unsafe"/>
+        </java>
+    </target>
+
+    <target name="run-queue" depends="compile"
+            description="Chay server voi kho ArrayBlockingQueue.">
+        <java classname="bt01.KhoServer" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <arg line="--queue"/>
+        </java>
+    </target>
+
+    <target name="run-producer" depends="compile" description="Chay ProducerClient.">
+        <java classname="bt01.ProducerClient" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <arg line="${producer.args}"/>
+        </java>
+    </target>
+
+    <target name="run-consumer" depends="compile" description="Chay ConsumerClient.">
+        <java classname="bt01.ConsumerClient" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <arg line="${consumer.args}"/>
+        </java>
+    </target>
+
+    <target name="run-monitor" depends="compile" description="Chay MonitorClient.">
+        <java classname="bt01.MonitorClient" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+            <arg line="${monitor.args}"/>
+        </java>
+    </target>
+
+    <target name="run-sosanh" depends="compile" description="So sanh Kho voi ArrayBlockingQueue.">
+        <java classname="bt01.SoSanhKho" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-Dstdout.encoding=UTF-8"/>
+        </java>
+    </target>
+
+    <target name="debug" depends="compile" description="Chay server o che do debug.">
+        <java classname="${main.class}" classpath="${build.classes.dir}"
+              fork="true" failonerror="true">
+            <jvmarg value="-agentlib:jdwp=transport=dt_socket,address=8000,server=y,suspend=y"/>
+            <arg line="${application.args}"/>
+        </java>
+    </target>
+
+    <target name="clean" description="Xoa file build.">
+        <delete dir="${build.dir}"/>
+        <delete dir="${dist.dir}"/>
+    </target>
+
+    <target name="rebuild" depends="clean,jar" description="Xoa va build lai."/>
+</project>
