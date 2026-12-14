@@ -17,14 +17,14 @@ Thành viên và phần phụ trách:
 |---|---|---|
 | Theace-vip | [Theace-vip](https://github.com/Theace-vip) | Khung project, kho, Producer/Consumer, Monitor, R6 (xử lý lỗi mạng) |
 | Mai Quốc Lợi | [MaiQuocLoi4788](https://github.com/MaiQuocLoi4788) | R4 (nhật ký phiên), R5 (giao thức UTF-8 từng dòng) |
+| quoctri_4548 | [htltri9-byte](https://github.com/htltri9-byte) | R2 (hiển thị trạng thái SAFE_MODE), R3 (cấu hình địa chỉ và cổng server) |
 
 Lịch sử commit trên nhánh `main` giữ nguyên tác giả của từng người.
 
 ## 1. Mở project trong NetBeans
 
 1. NetBeans > **File > Open Project**.
-2. Chọn thư mục project (thư mục có `build.xml` và `nbproject/project.xml`).
-   Trong máy này là `D:\BAITAP\Server`.
+2. Chọn thư mục project có `build.xml` và `nbproject/project.xml`.
 3. Bấm **Open Project**.
 
 Nếu nút **Open Project** bị mờ và ô **Project Name** trống: đang chọn sai thư mục,
@@ -90,7 +90,7 @@ Tham số thứ ba của Producer/Consumer là số lần gửi/lấy. Bỏ tr�
 
 ### Cách D: tệp cấu hình hoặc tham số (R3)
 
-Client nhận địa chỉ server theo 2 cách chính. Thứ tự ưu tiên: dòng lệnh > tệp cấu hình > tham số vị trí.
+Client nhận địa chỉ server theo các cách dưới đây. Thứ tự ưu tiên: `--host`/`--port` > tệp cấu hình > tham số vị trí. Nếu không chỉ định, dùng `127.0.0.1:7005`.
 Khi đã có `--host` hoặc tệp cấu hình, tham số vị trí đầu tiên là tên client.
 
 ```text
@@ -116,10 +116,17 @@ cong=7005
 
 Máy client đổi `may.chu` thành IP (hoặc tên máy) của máy Server S. Tệp phải có khóa `may.chu`.
 Cổng UDP của Monitor đặt bằng `cong.udp` trong tệp hoặc `--udp` trên dòng lệnh.
+Với Monitor, số đầu tiên còn lại sau các tuỳ chọn là cổng UDP nhận (mặc định là 8005).
 Tham số sai (cổng không phải số, thiếu giá trị, thiếu tệp) in thông báo lỗi và hướng dẫn.
 Gõ `--help` để xem hướng dẫn.
 
-Client in `Server đã phân giải: <ip>:<cổng> | máy này: <ip>:<cổng>` ngay sau khi kết nối.
+Client in IP đã phân giải và IP cục bộ ngay sau khi kết nối. Lệnh dưới đây kết nối tới `127.0.0.1:7005`, in cách dùng, rồi chạy theo tệp cấu hình mặc định:
+
+```text
+java -cp build/classes bt01.ProducerClient --host 127.0.0.1 --port 7005 P1 1
+java -cp build/classes bt01.ConsumerClient --help
+java -cp build/classes bt01.ConsumerClient --config cau-hinh.properties C1 1
+```
 
 Trên Windows, nếu chữ tiếng Việt bị lỗi trong `cmd`, chạy `chcp 65001` trước.
 
